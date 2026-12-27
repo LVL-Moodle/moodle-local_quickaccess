@@ -5,6 +5,7 @@ defined('MOODLE_INTERNAL') || die();
 final class updater {
     const COMPONENT = 'local_quickaccess';
     const REPO = 'lvlahti/lvl-Moodle-QuickAccess';
+    private const SOURCES = [self::REPO, 'LVL-Moodle/lvl-Moodle-QuickAccess', 'LVL-Moodle/moodle-local_quickaccess'];
 
     public static function latest(array $releases): array {
         $best = [];
@@ -16,9 +17,10 @@ final class updater {
             if ($best && !version_compare($m[1], $best['version'], '>')) {
                 continue;
             }
-            $url = 'https://github.com/'.self::REPO.'/releases/download/'.$tag.'/quickaccess.zip';
+            $allowed = array_map(fn($repo)=>'https://github.com/'.$repo.'/releases/download/'.$tag.'/quickaccess.zip', self::SOURCES);
             foreach ($release['assets'] ?? [] as $asset) {
-                if (($asset['browser_download_url'] ?? '') === $url &&
+                $url = $asset['browser_download_url'] ?? '';
+                if (in_array($url, $allowed, true) &&
                         preg_match('/^sha256:([0-9a-f]{64})$/D', $asset['digest'] ?? '', $hash)) {
                     $best = ['version'=>$m[1], 'url'=>$url, 'hash'=>$hash[1],
                         'notes'=>mb_substr($release['body'] ?? '',0,4000)];
@@ -36,7 +38,7 @@ final class updater {
         require_once($CFG->libdir.'/filelib.php');
         set_config('lastattempt', time(), self::COMPONENT);
         try {
-            $json = download_file_content('https://api.github.com/repos/'.self::REPO.'/releases?per_page=30',
+            $json = download_file_content('https://api.github.com/repositories/1514234409/releases?per_page=30',
                 ['User-Agent'=>'Moodle-quickaccess','Accept'=>'application/vnd.github+json'], null, false, 25, 8);
             $latest = self::latest(json_decode($json, true, 32, JSON_THROW_ON_ERROR));
             set_config('latest', json_encode($latest, JSON_THROW_ON_ERROR), self::COMPONENT);
