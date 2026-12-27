@@ -5,7 +5,7 @@
 ## نصب
 
 ۱. از سایت و پایگاه داده نسخهٔ پشتیبان بگیرید و ابتدا روی سامانهٔ آزمایشی نصب کنید.
-۲. از [صفحهٔ انتشار](https://github.com/lvlahti/lvl-Moodle-QuickAccess/releases/tag/v0.1.0-beta) فایل [quickaccess.zip](https://github.com/lvlahti/lvl-Moodle-QuickAccess/releases/download/v0.1.0-beta/quickaccess.zip) را بگیرید. در «مدیریت سایت ← افزونه‌ها ← نصب افزونه‌ها» آن را بارگذاری و اعتبارسنجی و نصب را تأیید کنید.
+۲. از [صفحهٔ انتشار](https://github.com/LVL-Moodle/moodle-local_quickaccess/releases/tag/v0.1.2-beta) فایل [quickaccess.zip](https://github.com/LVL-Moodle/moodle-local_quickaccess/releases/download/v0.1.2-beta/quickaccess.zip) را بگیرید. در «مدیریت سایت ← افزونه‌ها ← نصب افزونه‌ها» آن را بارگذاری و اعتبارسنجی و نصب را تأیید کنید.
 ۳. در نصب دستی پوشهٔ quickaccess را زیر local قرار دهید و «مدیریت سایت ← اعلان‌ها» را باز کنید. برای به‌روزرسانی از پنل، PHP Zip و دسترسی خروجی HTTPS به GitHub لازم است.
 ۴. به «مدیریت سایت ← افزونه‌ها ← افزونه‌های محلی ← مدیریت دسترسی سریع» یا `/local/quickaccess/index.php` بروید.
 

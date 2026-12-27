@@ -4,8 +4,8 @@ defined('MOODLE_INTERNAL') || die();
 
 final class updater {
     const COMPONENT = 'local_quickaccess';
-    const REPO = 'lvlahti/lvl-Moodle-QuickAccess';
-    private const SOURCES = [self::REPO, 'LVL-Moodle/lvl-Moodle-QuickAccess', 'LVL-Moodle/moodle-local_quickaccess'];
+    const REPO = 'LVL-Moodle/moodle-local_quickaccess';
+    private const SOURCES = [self::REPO];
 
     public static function latest(array $releases): array {
         $best = [];

@@ -87,9 +87,9 @@ if (isset($argv[1])) {
         check($zip->locateName('quickaccess/' . $required) !== false);
     }
     $zip->close();
-    $asset = ['hash' => hash_file('sha256', $file), 'version' => '0.1.1-beta'];
+    $asset = ['hash' => hash_file('sha256', $file), 'version' => '0.1.2-beta'];
     updater::verify($file, $asset, 0);
-    rejects(fn() => updater::verify($file, $asset, 2026122701));
+    rejects(fn() => updater::verify($file, $asset, 2026122702));
     $asset['hash'] = str_repeat('0', 64);
     rejects(fn() => updater::verify($file, $asset, 0));
 }
