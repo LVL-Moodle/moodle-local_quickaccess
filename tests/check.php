@@ -1,0 +1,96 @@
+<?php
+use local_quickaccess\menu;
+use local_quickaccess\updater;
+
+if (PHP_SAPI !== 'cli') {
+    exit;
+}
+define('MOODLE_INTERNAL', true);
+require __DIR__ . '/../classes/menu.php';
+require __DIR__ . '/../classes/updater.php';
+require __DIR__ . '/../classes/sidebar.php';
+$CFG = (object)['wwwroot' => 'https://school.example/moodle'];
+$USER = (object)['id' => 2];
+$DB = new class {
+    public function get_records($table) {
+        return [(object)['shortname' => 'staff', 'archetype' => 'teacher']];
+    }
+};
+class context_system {
+    public static function instance() {
+        return new self();
+    }
+}
+function role_get_name($role) {
+    return $role->shortname;
+}
+function get_string($id, $component) {
+    return $id;
+}
+function isloggedin() {
+    return true;
+}
+function isguestuser() {
+    return $GLOBALS['actor'] === 'guest';
+}
+function is_siteadmin() {
+    return $GLOBALS['actor'] === 'admin';
+}
+function has_capability($cap, $context) {
+    return $GLOBALS['actor'] !== 'student';
+}
+function get_user_roles(...$args) {
+    return [(object)['shortname' => 'second'], (object)['shortname' => 'staff']];
+}
+function check($ok) {
+    if (!$ok) {
+        throw new Exception('Assertion failed');
+    }
+}
+function rejects($test) {
+    try {
+        $test();
+    } catch (InvalidArgumentException | RuntimeException $e) {
+        return;
+    }
+    throw new Exception('Unexpected acceptance');
+}
+foreach (['javascript:alert(1)', 'data:,x', '//evil.com', '/%2fevil.com', '/\evil.com', '/?sess%6bey=x',
+        '/?access_token=a', '/?password=p', '/course/view.php', '/mod/quiz/view.php?id=0', '/admin/settings.php',
+        'https://x:y@example.com', 'http://example.com', '/%00', '/%252Fexample.com'] as $url) {
+    rejects(fn() => menu::url($url));
+}
+check(menu::url($CFG->wwwroot . '/course/view.php?id=2') === '/course/view.php?id=2');
+check(menu::url('https://example.com') === 'https://example.com');
+$row = ['id' => 'a123456789abcdef', 'title' => 'Test', 'kind' => 'internal', 'url' => '/my/',
+    'active' => 1, 'desktop' => 1, 'phone' => 1, 'parent' => '', 'roles' => ['staff'],
+    'color' => '', 'icon' => 'bolt', 'open' => 0, 'hint' => ''];
+$data = menu::validate(['format' => 1, 'items' => [$row], 'options' => menu::OPTIONS]);
+check(menu::merge($data, $data) === $data);
+foreach (['admin' => 1, 'teacher' => 1, 'student' => 0, 'guest' => 0] as $actor => $count) {
+    check(count(local_quickaccess\sidebar::visible($data)) === $count);
+}
+$actor = 'teacher';
+$data['items'][0]['roles'] = [];
+check(!local_quickaccess\sidebar::visible($data));
+foreach (['parent' => 'missing', 'icon' => '"><script>', 'color' => 'url(x)', 'roles' => ['missing']] as $key => $bad) {
+    $copy = $data;
+    $copy['items'][0][$key] = $bad;
+    rejects(fn() => menu::validate($copy));
+}
+if (isset($argv[1])) {
+    $file = $argv[1];
+    $zip = new ZipArchive();
+    check($zip->open($file) === true);
+    foreach (['version.php', 'lang/en/local_quickaccess.php', 'lang/fa/local_quickaccess.php',
+            'amd/build/menu.min.js', 'amd/build/admin.min.js', 'db/hooks.php'] as $required) {
+        check($zip->locateName('quickaccess/' . $required) !== false);
+    }
+    $zip->close();
+    $asset = ['hash' => hash_file('sha256', $file), 'version' => '0.1.0-beta'];
+    updater::verify($file, $asset, 0);
+    rejects(fn() => updater::verify($file, $asset, 2026122700));
+    $asset['hash'] = str_repeat('0', 64);
+    rejects(fn() => updater::verify($file, $asset, 0));
+}
+echo "Checks passed\n";

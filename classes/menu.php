@@ -1,0 +1,203 @@
+<?php
+namespace local_quickaccess;
+defined('MOODLE_INTERNAL') || die();
+
+final class menu {
+    public const NAME = 'local_quickaccess';
+    public const ICONS = 'bolt star book calendar users user cog gears trash folder file chart-bar clock list link home globe graduation-cap tasks wrench database bell eye search check flag lock key desktop school clipboard table archive download upload tools user-graduate';
+    public const OPTIONS = [
+        'enabled' => 1, 'heading' => '', 'symbol' => 'bolt', 'below' => 0, 'showtitle' => 1,
+        'showicons' => 1, 'size' => 16, 'compact' => 0, 'gap' => 3, 'groups' => 1,
+        'search' => 0, 'expanded' => 1, 'remember' => 1, 'management' => 1, 'mobile' => 1,
+        'autocheck' => 1,
+    ];
+
+    public static function read(): array {
+        $cache = \cache::make(self::NAME, 'menu');
+        $raw = get_config(self::NAME, 'document') ?: '';
+        $key = sha1($raw);
+        if (($data = $cache->get($key)) === false) {
+            $data = $raw ? json_decode($raw, true, 32, JSON_THROW_ON_ERROR) : ['format' => 1, 'items' => []];
+            $data['options'] = ($data['options'] ?? []) + self::OPTIONS;
+            $cache->set($key, $data);
+        }
+        return $data;
+    }
+
+    public static function roles(): array {
+        global $DB;
+        $out = [];
+        foreach ($DB->get_records('role') as $role) {
+            if (!in_array($role->archetype, ['guest', 'student', 'user', 'frontpage'])) {
+                $out[$role->shortname] = role_get_name($role);
+            }
+        }
+        return $out;
+    }
+
+    public static function allowed(string $cap): bool {
+        return isloggedin() && !isguestuser() && has_capability('local/quickaccess:' . $cap, \context_system::instance());
+    }
+
+    public static function url(string $url): string {
+        global $CFG;
+        $url = trim($url);
+        if (str_starts_with($url, $CFG->wwwroot . '/')) {
+            $url = substr($url, strlen($CFG->wwwroot));
+        }
+        $parts = parse_url($url);
+        $decoded = rawurldecode($url);
+        if (!$parts || strlen($url) > 2048 || preg_match('/[\x00-\x20\x7f\\\\]/', $url) ||
+                preg_match('~[\x00-\x1f\\\\]|%[a-f0-9]{2}|(?:^|/)\.\.?(?:/|$)|sesskey|token|password|passwd|secret|api[_-]?key|(?:[?&#;])(?:key|pwd|auth|code|signature|sid|session|pass)(?:\[.*?\])?=~i', $decoded) ||
+                isset($parts['user']) || isset($parts['pass'])) {
+            throw new \InvalidArgumentException('url');
+        }
+        if (!str_starts_with($url, '/')) {
+            if (!str_starts_with($url, 'https://') || !filter_var($url, FILTER_VALIDATE_URL) || empty($parts['host'])) {
+                throw new \InvalidArgumentException('url');
+            }
+            return $url;
+        }
+        if (str_starts_with($decoded, '//') || isset($parts['host'])) {
+            throw new \InvalidArgumentException('url');
+        }
+        parse_str($parts['query'] ?? '', $params);
+        $path = $parts['path'];
+        if ((preg_match('~^/(course/(view|editsection)|mod/[^/]+/view|group/index|user/profile)\.php$~', $path)
+                && !self::positive($params['id'] ?? null)) ||
+                ($path === '/admin/settings.php' && (empty($params['section']) || !is_string($params['section'])))) {
+            throw new \InvalidArgumentException('id');
+        }
+        return $url;
+    }
+
+    private static function positive($id): bool {
+        return is_string($id) && ctype_digit($id) && (int)$id > 0;
+    }
+
+    public static function validate(array $data): array {
+        $fail = static function() {
+            throw new \InvalidArgumentException('format');
+        };
+        if (($data['format'] ?? null) !== 1 || count($data) !== 3 || !is_array($data['items'] ?? null)
+                || !array_is_list($data['items']) || !is_array($data['options'] ?? null)
+                || count($data['options']) !== count(self::OPTIONS)) {
+            $fail();
+        }
+        $icons = explode(' ', self::ICONS);
+        foreach (self::OPTIONS as $key => $default) {
+            $v = $data['options'][$key] ?? null;
+            if (is_int($default) ? (!is_int($v) || $v < ($key === 'size' ? 10 : 0)
+                    || $v > (['size' => 32, 'gap' => 24][$key] ?? 1)) :
+                    (!is_string($v) || mb_strlen($v) > 100 || ($key === 'symbol' && !in_array($v, $icons, true)))) {
+                $fail();
+            }
+        }
+        $roles = self::roles();
+        $ids = [];
+        $categories = ['' => true];
+        foreach ($data['items'] as &$item) {
+            if (!is_array($item) || count($item) !== 13) {
+                $fail();
+            }
+            foreach (['id', 'title', 'icon', 'color', 'kind', 'url', 'hint', 'parent'] as $field) {
+                if (!is_string($item[$field] ?? null) || mb_strlen($item[$field]) > ($field === 'url' ? 2048 : 255)) {
+                    $fail();
+                }
+            }
+            foreach (['active', 'open', 'phone', 'desktop'] as $flag) {
+                if (!in_array($item[$flag] ?? null, [0, 1], true)) {
+                    $fail();
+                }
+            }
+            if (!preg_match('/^[a-f0-9]{16}$/D', $item['id']) || isset($ids[$item['id']]) || !trim($item['title'])
+                    || !in_array($item['icon'], $icons, true) || !preg_match('/^(#[a-fA-F0-9]{6})?$/D', $item['color'])
+                    || !is_array($item['roles'] ?? null) || !array_is_list($item['roles'])) {
+                $fail();
+            }
+            foreach ($item['roles'] as $role) {
+                if (!is_string($role) || !isset($roles[$role])) {
+                    $fail();
+                }
+            }
+            $ids[$item['id']] = true;
+            if ($item['kind'] === 'category') {
+                if ($item['parent'] !== '' || $item['url'] !== '') {
+                    $fail();
+                }
+                $categories[$item['id']] = true;
+            } else {
+                $item['url'] = self::url($item['url']);
+                if (!in_array($item['kind'], ['page', 'plugin', 'internal', 'external'], true)
+                        || ($item['kind'] === 'external') !== str_starts_with($item['url'], 'https://')) {
+                    $fail();
+                }
+            }
+        }
+        unset($item);
+        foreach ($data['items'] as $row) {
+            if (!isset($categories[$row['parent']])) {
+                $fail();
+            }
+        }
+        return $data;
+    }
+
+    public static function merge(array $old, array $new): array {
+        $map = [];
+        foreach ([true, false] as $group) {
+            foreach ($new['items'] as $row) {
+                if (($row['kind'] === 'category') !== $group) {
+                    continue;
+                }
+                $row['parent'] = $map[$row['parent']] ?? '';
+                foreach ($old['items'] as $existing) {
+                    if ($row['id'] === $existing['id'] || ($group
+                            ? ($existing['kind'] === 'category' && $existing['title'] === $row['title'])
+                            : $existing['url'] === $row['url'])) {
+                        if ($group && $existing['kind'] !== 'category') {
+                            throw new \InvalidArgumentException('conflict');
+                        }
+                        $map[$row['id']] = $existing['id'];
+                        continue 2;
+                    }
+                }
+                $map[$row['id']] = $row['id'];
+                $old['items'][] = $row;
+            }
+        }
+        return $old;
+    }
+
+    public static function save(array $data, string $change, string $revision): void {
+        global $DB;
+        $lock = \core\lock\lock_config::get_lock_factory(self::NAME)->get_lock('edit', 5);
+        if (!$lock) {
+            throw new \RuntimeException('busy');
+        }
+        try {
+            $raw = $DB->get_field('config_plugins', 'value', ['plugin' => self::NAME, 'name' => 'document']);
+            if (!hash_equals(sha1($raw ?: ''), $revision)) {
+                throw new \RuntimeException('stale');
+            }
+            $json = json_encode(self::validate($data), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+            if (strlen($json) > 1000000) {
+                throw new \InvalidArgumentException('size');
+            }
+            $tx = $DB->start_delegated_transaction();
+            try {
+                if (!set_config('document', $json, self::NAME)) {
+                    throw new \RuntimeException('save');
+                }
+                event\menu_updated::create(['context' => \context_system::instance(),
+                    'other' => ['change' => $change]])->trigger();
+                $tx->allow_commit();
+            } catch (\Throwable $e) {
+                $tx->rollback($e);
+            }
+            \cache::make(self::NAME, 'menu')->purge();
+        } finally {
+            $lock->release();
+        }
+    }
+}

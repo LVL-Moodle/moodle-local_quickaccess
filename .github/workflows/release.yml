@@ -1,0 +1,31 @@
+name: Package Moodle plugin
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, zip
+      - name: Check PHP and Quick Access
+        run: |
+          find . -name '*.php' -print0 | xargs -0 -n1 php -l
+          php tests/check.php
+      - name: Build and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git archive --prefix=quickaccess/ --format=zip -o quickaccess.zip HEAD
+          unzip -t quickaccess.zip
+          php tests/check.php quickaccess.zip
+          test "$GITHUB_REF_TYPE" = tag
+          test "$GITHUB_REF_NAME" = "v$(php -r 'define("MOODLE_INTERNAL",true); define("MATURITY_BETA",100); $plugin=new stdClass; require "version.php"; echo $plugin->release;')"
+          gh release create "$GITHUB_REF_NAME" quickaccess.zip --verify-tag --prerelease --title "دسترسی سریع $GITHUB_REF_NAME" --notes-file RELEASE.md
+
