@@ -97,7 +97,8 @@ final class menu {
         $ids = [];
         $categories = ['' => true];
         foreach ($data['items'] as &$item) {
-            if (!is_array($item) || count($item) !== 13) {
+            if (!is_array($item) || count($item) !== (array_key_exists('inherit', $item) ? 14 : 13) ||
+                    !in_array(array_key_exists('inherit', $item) ? $item['inherit'] : 0, [0, 1], true)) {
                 $fail();
             }
             foreach (['id', 'title', 'icon', 'color', 'kind', 'url', 'hint', 'parent'] as $field) {
@@ -122,7 +123,7 @@ final class menu {
             }
             $ids[$item['id']] = true;
             if ($item['kind'] === 'category') {
-                if ($item['parent'] !== '' || $item['url'] !== '') {
+                if ($item['url'] !== '') {
                     $fail();
                 }
                 $categories[$item['id']] = true;
@@ -140,20 +141,45 @@ final class menu {
                 $fail();
             }
         }
+        self::ordered($data['items']);
         return $data;
+    }
+
+    // Keep storage flat. An unreachable node has a missing parent or is part of a cycle.
+    public static function ordered(array $items): array {
+        $children = [];
+        foreach ($items as $item) {
+            $children[$item['parent']][] = $item;
+        }
+        $stack = array_reverse($children[''] ?? []);
+        $out = [];
+        while ($stack) {
+            $item = array_pop($stack);
+            if (isset($out[$item['id']])) {
+                throw new \InvalidArgumentException('cycle');
+            }
+            $out[$item['id']] = $item;
+            foreach (array_reverse($children[$item['id']] ?? []) as $child) {
+                $stack[] = $child;
+            }
+        }
+        if (count($out) !== count($items)) {
+            throw new \InvalidArgumentException('cycle');
+        }
+        return $out;
     }
 
     public static function merge(array $old, array $new): array {
         $map = [];
         foreach ([true, false] as $group) {
-            foreach ($new['items'] as $row) {
+            foreach (self::ordered($new['items']) as $row) {
                 if (($row['kind'] === 'category') !== $group) {
                     continue;
                 }
                 $row['parent'] = $map[$row['parent']] ?? '';
                 foreach ($old['items'] as $existing) {
                     if ($row['id'] === $existing['id'] || ($group
-                            ? ($existing['kind'] === 'category' && $existing['title'] === $row['title'])
+                            ? ($existing['kind'] === 'category' && $existing['parent'] === $row['parent'] && $existing['title'] === $row['title'])
                             : $existing['url'] === $row['url'])) {
                         if ($group && $existing['kind'] !== 'category') {
                             throw new \InvalidArgumentException('conflict');

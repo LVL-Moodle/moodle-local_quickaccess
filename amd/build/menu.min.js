@@ -1,73 +1,417 @@
 define([], function() {
-    return {init: function(below, key) {
-        const nav = document.getElementById('local-quickaccess');
-        if (!nav || nav.dataset.ready) {
+    const node = (tag, cls = '', value = '') => {
+        const el = document.createElement(tag);
+        el.className = cls;
+        el.textContent = value;
+        return el;
+    };
+    const icon = name => {
+        const i = node('i', 'fa fa-' + name);
+        i.setAttribute('aria-hidden', 'true');
+        return i;
+    };
+    const button = (name, title, action) => {
+        const b = node('button', 'lqa-tool');
+        b.type = 'button';
+        b.title = title;
+        b.setAttribute('aria-label', title);
+        b.append(icon(name));
+        b.onclick = action;
+        return b;
+    };
+    const branch = item => item.kind === 'category';
+    const init = panel => {
+        const root = document.querySelector(panel ? '#lqa-panel' : '#local-quickaccess');
+        if (!root || root.dataset.ready) {
             return;
         }
-        nav.dataset.ready = '1';
-        const courses = document.querySelector('#nav-drawer .rui-sidebar-mycourses');
-        const drawer = document.querySelector('#nav-drawer .nav-drawer-container, #theme_boost-drawers-courseindex .drawercontent, #theme_boost-drawers-blocks .drawercontent, #nav-drawer');
-        if (courses) {
-            courses.insertAdjacentElement(below ? 'afterend' : 'beforebegin', nav);
-        } else if (drawer) {
-            drawer.prepend(nav);
-        } else {
-            document.body.append(nav);
-            nav.classList.add('lqa-float');
-            if (!nav.querySelector('summary').hidden) {
-                nav.querySelector('details').open = false;
-            }
-        }
-        const groups = [...nav.querySelectorAll('details details')];
-        const search = nav.querySelector('input');
-        nav.querySelectorAll('details').forEach(d => {
-            if (key && !d.querySelector('summary').hidden) {
-                const id = key + ':' + d.dataset.key;
-                try {
-                    const value = localStorage.getItem(id);
-                    if (value !== null) {
-                        d.open = value === '1';
-                    }
-                } catch (e) { /* Storage disabled. */ }
-                d.addEventListener('toggle', () => {
-                    if (search && search.value) {
-                        return;
-                    }
-                    try {
-                        localStorage.setItem(id, Number(d.open));
-                    } catch (e) { /* Storage disabled. */ }
-                });
-            }
-        });
+        root.dataset.ready = '1';
+        const tree = root.querySelector('.lqa-tree');
+        const cfg = JSON.parse(tree.dataset.config);
+        delete tree.dataset.config;
+        const search = root.querySelector('input[type=search]');
         const media = matchMedia('(max-width:767.98px)');
-        const filter = () => {
-            const q = search ? search.value.trim().toLowerCase() : '';
-            const seen = new Set();
-            nav.querySelectorAll('[data-entry]').forEach(a => {
-                a.hidden = a.classList.contains(media.matches ? 'lqa-desktop' : 'lqa-phone') ||
-                    !a.textContent.toLowerCase().includes(q) || seen.has(a.href);
-                if (!a.hidden) {
-                    seen.add(a.href);
-                }
-            });
-            groups.forEach(d => {
-                d.hidden = !d.querySelector('a:not([hidden])');
-                if (q) {
-                    if (!d.dataset.was) {
-                        d.dataset.was = d.open ? 'yes' : 'no';
-                    }
-                    d.open = true;
-                } else if (d.dataset.was) {
-                    d.open = d.dataset.was === 'yes';
-                    delete d.dataset.was;
-                }
-            });
-            nav.hidden = !q && !nav.querySelector('a:not([hidden])');
+        const labels = cfg.labels || {};
+        const state = new Map();
+        const expanded = (id, fallback) => {
+            if (!state.has(id)) {
+                let saved;
+                try {
+                    saved = cfg.key && localStorage.getItem(cfg.key + ':' + id);
+                } catch (e) { /* Optional browser storage. */ }
+                state.set(id, saved ? saved === '1' : !!fallback);
+            }
+            return state.get(id);
         };
-        if (search) {
-            search.addEventListener('input', filter);
+        const remember = (id, value) => {
+            state.set(id, value);
+            if (cfg.key) {
+                try {
+                    localStorage.setItem(cfg.key + ':' + id, Number(value));
+                } catch (e) { /* Optional browser storage. */ }
+            }
+        };
+        if (!cfg.panel) {
+            const courses = document.querySelector('#nav-drawer .rui-sidebar-mycourses');
+            const drawer = document.querySelector('#nav-drawer .nav-drawer-container, #theme_boost-drawers-courseindex .drawercontent, #theme_boost-drawers-blocks .drawercontent, #nav-drawer');
+            const main = root.querySelector('details');
+            if (courses) {
+                courses.insertAdjacentElement(cfg.below ? 'afterend' : 'beforebegin', root);
+            } else if (drawer) {
+                drawer.prepend(root);
+            } else {
+                document.body.append(root);
+                root.classList.add('lqa-float');
+                main.open = false;
+            }
+            if (root.querySelector('summary').hidden) {
+                main.open = true;
+            } else {
+                main.open = expanded('main', main.open);
+                main.ontoggle = () => remember('main', main.open);
+            }
         }
-        media.addEventListener('change', filter);
-        filter();
-    }};
+        let busy = false;
+        let dragged = '';
+        const save = async(payload, dialog) => {
+            if (busy) {
+                return;
+            }
+            busy = true;
+            try {
+                const body = new URLSearchParams({sesskey: M.cfg.sesskey, revision: cfg.revision, payload: JSON.stringify(payload)});
+                const res = await fetch(M.cfg.wwwroot + '/local/quickaccess/tree.php', {method: 'POST', body});
+                const result = await res.json();
+                if (!res.ok || !result.revision) {
+                    throw Error();
+                }
+                if (dialog) {
+                    dialog.close();
+                }
+                document.dispatchEvent(new CustomEvent('lqa:changed', {detail: result}));
+            } catch (e) {
+                window.alert(labels.invalid);
+            } finally {
+                busy = false;
+            }
+        };
+        const openEditor = (original, parent = '', kind = '') => {
+            const rename = kind === 'heading';
+            const row = original || {id: '', parent, kind, title: '', hint: '', url: '', roles: [],
+                active: 1, open: 0, phone: 1, desktop: 1, icon: kind === 'category' ? 'folder' : 'link',
+                color: '', inherit: Number(!!parent)};
+            const dialog = node('dialog', 'lqa-editor');
+            const form = node('form');
+            const close = button('times', labels.cancel, () => dialog.close());
+            const head = node('header');
+            head.append(node('strong', '', rename ? labels.heading : original ? labels.settings :
+                branch(row) ? labels.addbranch : labels.addlink), close);
+            form.append(head);
+            const fields = {};
+            const field = (name, type, value, caption = labels[name]) => {
+                const label = node('label');
+                const el = node(type === 'select' ? 'select' : 'input');
+                el.name = name;
+                if (type === 'checkbox') {
+                    el.type = type;
+                    el.checked = !!value;
+                    label.append(el, ' ' + caption);
+                } else {
+                    if (type !== 'select') {
+                        el.type = type;
+                        el.value = value;
+                    }
+                    el.className = 'form-control';
+                    label.append(caption, el);
+                }
+                fields[name] = el;
+                form.append(label);
+                return el;
+            };
+            const title = field(rename ? 'heading' : 'title', 'text', rename ? cfg.heading : row.title);
+            title.required = true;
+            title.maxLength = rename ? 100 : 255;
+            if (!rename) {
+                if (!branch(row)) {
+                    field('url', 'text', row.url).required = true;
+                    field('hint', 'text', row.hint);
+                }
+                const parents = field('parent', 'select');
+                parents.add(new Option(labels.root, ''));
+                const excluded = new Set(row.id ? [row.id] : []);
+                ordered().forEach(({item, depth}) => {
+                    if (excluded.has(item.parent)) {
+                        excluded.add(item.id);
+                    }
+                    if (branch(item) && !excluded.has(item.id)) {
+                        parents.add(new Option('—'.repeat(Math.min(depth, 14)) + ' ' + item.title, item.id));
+                    }
+                });
+                parents.value = row.parent;
+                const symbol = field('icon', 'select');
+                cfg.icons.forEach(name => symbol.add(new Option(name, name)));
+                symbol.value = row.icon;
+                const color = field('color', 'text', row.color);
+                color.placeholder = '#3574ba';
+                color.pattern = '#[0-9a-fA-F]{6}';
+                const picker = node('input');
+                picker.type = 'color';
+                picker.value = row.color || '#3574ba';
+                color.after(picker);
+                const preview = node('div', 'lqa-sample');
+                form.append(preview);
+                const refresh = () => {
+                    const i = icon(symbol.value);
+                    i.style.color = color.value;
+                    preview.replaceChildren(i, node('span', '', title.value));
+                };
+                form.oninput = refresh;
+                picker.oninput = () => { color.value = picker.value; };
+                refresh();
+                const inherit = field('inherit', 'checkbox', row.inherit);
+                const roles = node('fieldset');
+                roles.append(node('legend', '', labels.roles));
+                const filter = node('input', 'form-control');
+                filter.type = 'search';
+                filter.placeholder = labels.search;
+                roles.append(filter);
+                const list = node('div', 'lqa-roles');
+                for (const [key, name] of Object.entries(cfg.roles)) {
+                    const check = node('input');
+                    check.type = 'checkbox';
+                    check.value = key;
+                    check.checked = row.roles.includes(key);
+                    const label = node('label');
+                    label.append(check, ' ' + name + ' (' + key + ')');
+                    list.append(label);
+                }
+                filter.oninput = () => [...list.children].forEach(el => {
+                    el.hidden = !el.textContent.toLowerCase().includes(filter.value.toLowerCase());
+                });
+                roles.append(list, node('small', '', labels.policy));
+                form.append(roles);
+                const policy = () => {
+                    inherit.disabled = !parents.value;
+                    if (inherit.disabled) {
+                        inherit.checked = false;
+                    }
+                    roles.hidden = inherit.checked;
+                };
+                parents.onchange = () => {
+                    if (!original) {
+                        inherit.checked = !!parents.value;
+                    }
+                    policy();
+                };
+                inherit.onchange = policy;
+                policy();
+                field('active', 'checkbox', row.active);
+                field('open', 'checkbox', row.open, branch(row) ? labels.expanded : labels.open);
+                if (!branch(row)) {
+                    field('desktop', 'checkbox', row.desktop);
+                    field('phone', 'checkbox', row.phone);
+                }
+            }
+            const foot = node('footer');
+            const submit = node('button', 'btn btn-primary', labels.savechanges);
+            foot.append(submit);
+            if (original && !cfg.items.some(i => i.parent === row.id)) {
+                const del = button('trash', labels.delete, () => {
+                    if (window.confirm(labels.delete + ' «' + row.title + '»؟')) {
+                        save({op: 'delete', id: row.id, confirmed: true}, dialog);
+                    }
+                });
+                foot.append(del);
+            }
+            form.append(foot);
+            form.onsubmit = e => {
+                e.preventDefault();
+                if (rename) {
+                    save({op: 'rename', heading: title.value}, dialog);
+                    return;
+                }
+                const item = {...row};
+                delete item.href;
+                for (const [key, el] of Object.entries(fields)) {
+                    item[key] = el.type === 'checkbox' ? Number(el.checked) : el.value.trim();
+                }
+                if (!branch(item)) {
+                    item.kind = item.url.startsWith('https://') && !item.url.startsWith(M.cfg.wwwroot + '/') ?
+                        'external' : row.kind === 'external' ? 'internal' : row.kind;
+                }
+                item.roles = [...form.querySelectorAll('.lqa-roles input:checked')].map(el => el.value);
+                if (item.parent) {
+                    remember(item.parent, true);
+                }
+                save({op: 'save', id: row.id, item}, dialog);
+            };
+            dialog.append(form);
+            document.body.append(dialog);
+            dialog.onclose = () => dialog.remove();
+            dialog.showModal();
+            title.focus();
+        };
+        const ordered = () => {
+            const groups = new Map();
+            cfg.items.forEach(item => {
+                if (!groups.has(item.parent)) {
+                    groups.set(item.parent, []);
+                }
+                groups.get(item.parent).push(item);
+            });
+            const stack = [{id: '', depth: 0}];
+            const rows = [];
+            while (stack.length) {
+                const {id, depth, item} = stack.pop();
+                if (item) {
+                    rows.push({item, depth: depth - 1});
+                }
+                const children = groups.get(id) || [];
+                for (let n = children.length - 1; n >= 0; n--) {
+                    stack.push({item: children[n], id: children[n].id, depth: depth + 1});
+                }
+            }
+            return rows;
+        };
+        const drop = (target, item) => {
+            const before = e => item && (!branch(item) ||
+                e.clientY < target.getBoundingClientRect().top + target.offsetHeight * .28);
+            target.ondragover = e => {
+                if (!dragged || dragged === item?.id) {
+                    return;
+                }
+                e.preventDefault();
+                target.dataset.drop = before(e) ? 'before' : 'inside';
+            };
+            target.ondragleave = () => { delete target.dataset.drop; };
+            target.ondrop = e => {
+                e.preventDefault();
+                delete target.dataset.drop;
+                if (dragged && dragged !== item?.id) {
+                    const parent = before(e) ? item.parent : item?.id || '';
+                    if (parent) {
+                        remember(parent, true);
+                    }
+                    save({op: 'move', id: dragged, parent, before: before(e) ? item.id : ''});
+                }
+            };
+        };
+        const tools = (line, item) => {
+            if (!item || branch(item)) {
+                line.append(button('folder-plus', labels.addbranch, () => openEditor(null, item?.id, 'category')),
+                    button('plus', labels.addlink, () => openEditor(null, item?.id, 'internal')));
+            }
+            line.append(button('cog', item ? labels.settings + ' · ' + item.title : labels.heading,
+                () => openEditor(item, '', item ? '' : 'heading')));
+            drop(line, item);
+            if (item) {
+                line.draggable = true;
+                line.ondragstart = e => {
+                    dragged = item.id;
+                    e.dataTransfer.setData('text/plain', dragged);
+                    e.dataTransfer.effectAllowed = 'move';
+                };
+                line.ondragend = () => {
+                    dragged = '';
+                    tree.querySelectorAll('[data-drop]').forEach(el => { delete el.dataset.drop; });
+                };
+            }
+        };
+        const render = () => {
+            tree.replaceChildren();
+            root.querySelector('.lqa-heading').textContent = cfg.heading;
+            if (cfg.edit) {
+                const top = node('div', 'lqa-top');
+                top.append(node('small', '', labels.root));
+                tools(top);
+                tree.append(top);
+                if (cfg.panel) {
+                    tree.append(node('small', '', labels.drag));
+                }
+            }
+            const q = search ? search.value.trim().toLowerCase() : '';
+            const rows = ordered();
+            const keep = new Set();
+            const urls = new Set();
+            const matched = new Set();
+            rows.forEach(({item}) => {
+                if (q && (matched.has(item.parent) || item.title.toLowerCase().includes(q))) {
+                    matched.add(item.id);
+                }
+                if (q && !matched.has(item.id)) {
+                    return;
+                }
+                if (cfg.edit || (!branch(item) && (media.matches ? item.phone : item.desktop) && !urls.has(item.href))) {
+                    keep.add(item.id);
+                    urls.add(item.href);
+                }
+            });
+            for (let n = rows.length - 1; n >= 0; n--) {
+                const item = rows[n].item;
+                if (keep.has(item.id) && item.parent) {
+                    keep.add(item.parent);
+                }
+            }
+            const shown = new Set(['']);
+            rows.forEach(({item, depth}) => {
+                if (!keep.has(item.id) || !shown.has(item.parent)) {
+                    return;
+                }
+                const line = node('div', 'lqa-line');
+                line.dataset.id = item.id;
+                line.style.setProperty('--level', depth);
+                const control = node(branch(item) ? 'button' : 'a', 'lqa-label');
+                const symbol = icon(item.icon);
+                symbol.style.color = item.color;
+                control.append(symbol, node('span', '', item.title));
+                control.title = item.hint;
+                if (branch(item)) {
+                    const open = !!q || expanded(item.id, cfg.panel || item.open);
+                    if (open) {
+                        shown.add(item.id);
+                    }
+                    control.type = 'button';
+                    control.setAttribute('aria-expanded', open);
+                    control.onclick = () => {
+                        if (search) {
+                            search.value = '';
+                        }
+                        remember(item.id, !open);
+                        render();
+                        tree.querySelector('[data-id="' + item.id + '"] button')?.focus();
+                    };
+                } else {
+                    control.href = item.href || (item.url.startsWith('/') ? M.cfg.wwwroot + item.url : item.url);
+                    control.draggable = false;
+                    if (item.open || cfg.panel) {
+                        control.target = '_blank';
+                        control.rel = 'noopener noreferrer';
+                    }
+                }
+                line.append(control);
+                if (cfg.edit) {
+                    if (!item.active) {
+                        control.style.opacity = '.55';
+                    }
+                    tools(line, item);
+                }
+                tree.append(line);
+            });
+            root.hidden = !cfg.edit && !q && !keep.size && !root.querySelector('.lqa-manage');
+        };
+        const update = e => {
+            cfg.revision = e.detail.revision;
+            cfg.items = cfg.edit ? e.detail.items : e.detail.visible;
+            cfg.heading = e.detail.heading || cfg.heading;
+            render();
+        };
+        document.addEventListener('lqa:changed', update);
+        document.addEventListener('lqa:ordered', update);
+        if (search) {
+            search.oninput = render;
+        }
+        media.addEventListener('change', render);
+        render();
+    };
+    return {init};
 });

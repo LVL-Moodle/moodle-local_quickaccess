@@ -108,8 +108,12 @@ try {
                         $copy['active'] = 0;
                         $copy['title'] .= ' (2)';
                         $rows[$copy['id']] = $copy;
-                    } else if ($action === 'move' && !$iscat) {
+                    } else if ($action === 'move') {
                         $rows[$id]['parent'] = required_param('destination', PARAM_ALPHANUM);
+                        if (!$rows[$id]['parent'] && !empty($rows[$id]['inherit'])) {
+                            $rows[$id]['inherit'] = 0;
+                            $rows[$id]['roles'] = [];
+                        }
                     } else {
                         $rows[$id]['active'] = (int)($action === 'active');
                     }
@@ -123,7 +127,9 @@ try {
             menu::save($data, $change, $rev);
             if ($ajax) {
                 header('Content-Type: application/json');
-                echo json_encode(['revision' => sha1(get_config(menu::NAME, 'document'))]);
+                echo json_encode(['revision' => sha1(get_config(menu::NAME, 'document')),
+                    'items' => \local_quickaccess\sidebar::editable() ? $data['items'] : [],
+                    'visible' => \local_quickaccess\sidebar::visible($data)]);
                 exit;
             }
             redirect($base);
@@ -143,8 +149,9 @@ try {
             $fields = $row;
             unset($fields['id']);
             if ($iscat) {
-                unset($fields['kind'], $fields['url'], $fields['phone'], $fields['desktop'], $fields['parent'], $fields['hint']);
+                unset($fields['kind'], $fields['url'], $fields['phone'], $fields['desktop'], $fields['hint']);
             }
+            $fields['inherit'] = $row['inherit'] ?? 0;
             $fields['position'] = $edit === 'new' ? count($subset) + 1 : array_search($edit, array_keys($subset)) + 1;
         } else {
             $appearance = array_flip(['heading', 'symbol', 'showtitle', 'showicons', 'size', 'compact', 'gap']);
@@ -166,11 +173,24 @@ try {
                 $pos = max(0, $values['position'] - 1);
                 unset($values['position']);
                 $row = $values + $row;
+                if (!$row['parent']) {
+                    $row['inherit'] = 0;
+                }
+                if ($row['inherit']) {
+                    $row['roles'] = [];
+                }
                 unset($subset[$edit]);
                 $ordered = array_values($subset);
                 array_splice($ordered, $pos, 0, [$row]);
-                $data['items'] = array_merge(array_values(array_filter($rows,
-                    static fn($r) => ($r['kind'] === 'category') !== $iscat)), $ordered);
+                $cursor = 0;
+                foreach ($data['items'] as $slot => $existing) {
+                    if (($existing['kind'] === 'category') === $iscat) {
+                        $data['items'][$slot] = $ordered[$cursor++];
+                    }
+                }
+                if (isset($ordered[$cursor])) {
+                    $data['items'][] = $ordered[$cursor];
+                }
                 $change .= ($edit === 'new' ? ' / create / ' : ' / edit / ') . $row['title'] . ' / ' . implode(',', $row['roles']);
             } else {
                 $data['options'] = $values + $data['options'];
@@ -231,7 +251,16 @@ if ($form) {
         echo $start . $button('purge', $t('purge')) . '</form>';
     }
 } else if ($list) {
+    if (\local_quickaccess\sidebar::editable()) {
+        $config = \local_quickaccess\sidebar::config($data, true, true);
+        echo '<section id="lqa-panel" class="card card-body mb-3"><h4 class="lqa-heading">' .
+            s($config['heading']) . '</h4>' . html_writer::div('', 'lqa-tree',
+                ['data-config' => json_encode($config, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]) . '</section>';
+        $PAGE->requires->js_call_amd('local_quickaccess/menu', 'init', [true]);
+    }
+    echo '<div id="lqa-table-wrap">';
     require(__DIR__ . '/table.php');
+    echo '</div>';
 } else if ($tab === 'backup') {
     echo $start . $button('export', $t('export')) . '</form>';
     echo $start . '<input type="file" name="document" required accept=".json">' . $button('preview', $t('preview')) . '</form>';

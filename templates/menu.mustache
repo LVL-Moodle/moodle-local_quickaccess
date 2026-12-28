@@ -1,13 +1,7 @@
 <nav id="local-quickaccess" hidden aria-label="{{heading}}" class="d-print-none {{^mobile}}lqa-desktop{{/mobile}} {{#compact}}lqa-compact{{/compact}} {{^showicons}}lqa-noicons{{/showicons}}" style="--qa-gap:{{gap}}px;--qa-size:{{size}}px">
 <details data-key="main" {{#expanded}}open{{/expanded}} {{^showtitle}}open{{/showtitle}}>
-<summary {{^showtitle}}hidden{{/showtitle}}><i class="fa fa-{{symbol}}" aria-hidden="true"></i>{{heading}}</summary>
+<summary {{^showtitle}}hidden{{/showtitle}}><i class="fa fa-{{symbol}}" aria-hidden="true"></i><span class="lqa-heading">{{heading}}</span></summary>
 {{#search}}<input type="search" class="form-control" placeholder="{{#str}}search{{/str}}" aria-label="{{#str}}search{{/str}}">{{/search}}
-{{#items}}
-{{#href}}{{> local_quickaccess/link}}{{/href}}
-{{^href}}<details data-key="{{id}}" {{#open}}open{{/open}}>
-<summary><i class="fa fa-{{icon}}" style="color:{{color}}" aria-hidden="true"></i>{{title}}</summary>
-{{#children}}{{> local_quickaccess/link}}{{/children}}
-</details>{{/href}}
-{{/items}}
+<div class="lqa-tree" data-config="{{treeconfig}}"></div>
 {{#manageurl}}<a class="lqa-manage" href="{{manageurl}}"><i class="fa fa-cog" aria-hidden="true"></i>{{#str}}shortcuts, local_quickaccess{{/str}}</a>{{/manageurl}}
 </details></nav>

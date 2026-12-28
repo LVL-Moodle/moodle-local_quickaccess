@@ -49,3 +49,87 @@
 #lqa-admin dialog button { min-width: 3rem; min-height: 3rem; }
 #lqa-admin tr[draggable] { cursor: grab; }
 #lqa-admin td { vertical-align: middle; }
+
+
+.lqa-tree .lqa-line, .lqa-tree .lqa-top, .lqa-editor :is(header, footer, .lqa-sample) {
+    display: flex;
+    align-items: center;
+    gap: .25rem;
+}
+.lqa-tree .lqa-top { justify-content: end; border-bottom: 1px solid #8296ac44; padding-block: .4rem; }
+.lqa-tree .lqa-top small { margin-inline-end: auto; }
+.lqa-tree .lqa-line {
+    padding-inline-start: min(calc(var(--level) * .85rem), 25%);
+    border-inline-start: 2px solid transparent;
+    margin-block: var(--qa-gap, 2px);
+}
+.lqa-tree .lqa-line:has([aria-expanded=true]) { background: #849ab421; border-color: currentColor; }
+.lqa-tree .lqa-line:hover, .lqa-tree .lqa-tool:hover { background: #839ebe33; }
+.lqa-tree .lqa-line[draggable=true] { cursor: grab; }
+.lqa-tree [data-drop=inside] { outline: 2px dashed #559df7; }
+.lqa-tree [data-drop=before] { box-shadow: inset 0 3px #559df7; }
+.lqa-tree .lqa-label, #local-quickaccess .lqa-tree .lqa-label {
+    display: flex;
+    gap: .45rem;
+    align-items: center;
+    flex: 1;
+    min-width: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    border: none;
+    text-align: start;
+    padding: .65rem .25rem;
+    margin: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+#local-quickaccess.lqa-compact .lqa-tree .lqa-label { padding-block: .25rem; }
+.lqa-tree .lqa-label[aria-expanded]::after {
+    content: "";
+    margin-inline-start: auto;
+    width: .43rem;
+    height: .43rem;
+    flex-shrink: 0;
+    border-inline-end: 1.5px solid;
+    border-bottom: 1.5px solid;
+    transform: rotate(-45deg);
+}
+.lqa-tree:dir(rtl) [aria-expanded]::after { transform: rotate(45deg); }
+.lqa-tree .lqa-label[aria-expanded=true]::after { transform: rotate(45deg); }
+.lqa-tree:dir(rtl) .lqa-label[aria-expanded=true]::after { transform: rotate(-45deg); }
+.lqa-tree .lqa-tool, .lqa-editor .lqa-tool {
+    padding: .15rem;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    min-height: 2rem;
+    min-width: 1.55rem;
+    border-radius: .35rem;
+}
+#local-quickaccess .lqa-tool i { font-size: 14px; }
+.lqa-editor {
+    background: var(--bs-body-bg, Canvas);
+    color: var(--bs-body-color, CanvasText);
+    padding: 0 1.25rem;
+    border: 0;
+    border-radius: 1rem;
+    width: min(94vw, 30rem);
+    max-height: 88vh;
+    box-shadow: 0 12px 56px #0004;
+    text-align: start;
+}
+.lqa-editor::backdrop { background: #09132685; }
+.lqa-editor :is(header, footer) {
+    position: sticky;
+    z-index: 2;
+    background: var(--bs-body-bg, Canvas);
+    justify-content: space-between;
+    padding-block: .85rem;
+}
+.lqa-editor header { top: 0; }
+.lqa-editor footer { bottom: 0; }
+.lqa-editor label:not([hidden]) { display: block; margin-block: .55rem; }
+.lqa-editor legend { font-size: 1rem; font-weight: 600; }
+.lqa-editor .lqa-roles { max-height: 10rem; overflow: auto; }
+.lqa-editor .lqa-sample { padding: .6rem; overflow-wrap: anywhere; background: #849ab41a; border-radius: .5rem; }

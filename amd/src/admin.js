@@ -73,6 +73,28 @@ define([], function() {
             return;
         }
         const form = table.closest('form');
+        const wrapper = get('#lqa-table-wrap');
+        if (wrapper && !wrapper.dataset.bound) {
+            wrapper.dataset.bound = '1';
+            let latest = '';
+            document.addEventListener('lqa:changed', async e => {
+                latest = e.detail.revision;
+                wrapper.inert = true;
+                try {
+                    const response = await fetch(location.href);
+                    const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+                    if (latest !== e.detail.revision) {
+                        return;
+                    }
+                    wrapper.replaceChildren(...page.querySelector('#lqa-table-wrap').childNodes);
+                    require(['local_quickaccess/admin'], module => module.init(confirmText, invalid, reset));
+                } catch (error) {
+                    location.reload();
+                } finally {
+                    wrapper.inert = false;
+                }
+            });
+        }
         const body = table.tBodies[0];
         const rows = () => [...body.rows];
         const filter = get('#lqa-filter');
@@ -131,6 +153,7 @@ define([], function() {
                     throw Error();
                 }
                 form.elements.revision.value = result.revision;
+                document.dispatchEvent(new CustomEvent('lqa:ordered', {detail: result}));
             } catch (e) {
                 window.alert(invalid);
                 location.reload();

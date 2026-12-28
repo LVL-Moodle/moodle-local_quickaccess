@@ -96,3 +96,10 @@ $string['update26'] = 'Installation is disabled.';
 $string['update27'] = 'Release changed. Check again.';
 $string['update28'] = 'Unable to store package.';
 $string['update29'] = 'Daily Quick Access update check';
+
+$string['inherit'] = 'Inherit access from parent';
+$string['addbranch'] = 'Add branch';
+$string['addlink'] = 'Add shortcut';
+$string['root'] = 'Top level';
+$string['drag'] = 'Drop onto a branch to nest, or on the upper edge of a row to insert before it.';
+$string['adminonly'] = 'Site admins only';

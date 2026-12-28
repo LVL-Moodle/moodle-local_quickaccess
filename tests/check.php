@@ -78,6 +78,24 @@ foreach (['parent' => 'missing', 'icon' => '"><script>', 'color' => 'url(x)', 'r
     $copy['items'][0][$key] = $bad;
     rejects(fn() => menu::validate($copy));
 }
+$deep = $data;
+$deep['items'] = [];
+$parent = '';
+for ($n = 1; $n <= 1200; $n++) {
+    $group = array_replace($row, ['id' => sprintf('%016x', $n), 'kind' => 'category', 'url' => '',
+        'parent' => $parent, 'inherit' => (int)($n > 1), 'roles' => $n === 1 ? ['staff'] : []]);
+    $deep['items'][] = $group;
+    $parent = $group['id'];
+}
+$deep['items'][] = array_replace($row, ['parent' => $parent, 'inherit' => 1, 'roles' => []]);
+$deep['items'] = array_reverse($deep['items']);
+menu::validate($deep);
+check(count(local_quickaccess\sidebar::visible($deep)) === 1201);
+check(count(menu::merge(['items' => []], $deep)['items']) === 1201);
+$deep['items'][600]['inherit'] = 0;
+check(!local_quickaccess\sidebar::visible($deep));
+$deep['items'][1200]['parent'] = $parent;
+rejects(fn() => menu::validate($deep));
 if (isset($argv[1])) {
     $file = $argv[1];
     $zip = new ZipArchive();
@@ -87,9 +105,9 @@ if (isset($argv[1])) {
         check($zip->locateName('quickaccess/' . $required) !== false);
     }
     $zip->close();
-    $asset = ['hash' => hash_file('sha256', $file), 'version' => '0.1.2-beta'];
+    $asset = ['hash' => hash_file('sha256', $file), 'version' => '0.2.0-beta'];
     updater::verify($file, $asset, 0);
-    rejects(fn() => updater::verify($file, $asset, 2026122702));
+    rejects(fn() => updater::verify($file, $asset, 2026122800));
     $asset['hash'] = str_repeat('0', 64);
     rejects(fn() => updater::verify($file, $asset, 0));
 }
