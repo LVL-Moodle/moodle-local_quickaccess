@@ -10,27 +10,27 @@ final class sidebar {
         }
         $admin = is_siteadmin();
         $roles = $admin ? [] : array_column(get_user_roles(\context_system::instance(), $USER->id, false), 'shortname');
-        $allowed = $used = $visible = [];
+        $allowed = $used = $visible = $nearest = $active = [];
         foreach (menu::ordered($data['items']) as $id => $row) {
             $parent = $row['parent'];
-            if (!$row['active'] || ($parent !== '' && empty($allowed[$parent]))) {
+            // A disabled ancestor hides the subtree. An explicit role list starts a new access rule.
+            $active[$id] = $row['active'] && ($parent === '' || $active[$parent]);
+            $allowed[$id] = $admin || ($parent !== '' && !empty($row['inherit'])
+                ? $allowed[$parent] : (bool)array_intersect($roles, $row['roles']));
+            $nearest[$id] = $nearest[$parent] ?? '';
+            if (!$active[$id] || !$allowed[$id]) {
                 continue;
             }
-            $inherits = $parent !== '' && !empty($row['inherit']);
-            if (!$admin && !$inherits && !array_intersect($roles, $row['roles'])) {
-                continue;
-            }
-            if ($row['kind'] === 'category') {
-                $allowed[$id] = true;
-            } else if ($row['phone'] || $row['desktop']) {
+            if ($row['kind'] !== 'category') {
+                if (!$row['phone'] && !$row['desktop']) {
+                    continue;
+                }
                 $used[$id] = true;
                 $row['href'] = str_starts_with($row['url'], '/') ? $CFG->wwwroot . $row['url'] : $row['url'];
-            } else {
-                continue;
             }
-            if (!$data['options']['groups']) {
-                $row['parent'] = '';
-            }
+            // Promote a permitted descendant without sending restricted ancestor metadata.
+            $row['parent'] = $data['options']['groups'] ? $nearest[$id] : '';
+            $nearest[$id] = $row['id'];
             unset($row['roles'], $row['inherit']);
             $visible[$id] = $row;
         }
@@ -62,7 +62,7 @@ final class sidebar {
             $config['revision'] = sha1(get_config(menu::NAME, 'document') ?: '');
             $config['roles'] = menu::roles();
             $config['icons'] = explode(' ', menu::ICONS);
-            foreach (explode(' ', 'quick heading roles inherit title parent category shortcuts url icon color open active phone desktop expanded invalid hint addbranch addlink root drag policy access adminonly') as $name) {
+            foreach (explode(' ', 'quick heading roles inherit title parent category shortcuts url icon color open active phone desktop expanded invalid hint addbranch addlink additem optionalurl root drag policy access adminonly') as $name) {
                 $config['labels'][$name] = get_string($name, menu::NAME);
             }
             foreach (['savechanges', 'cancel', 'delete', 'settings', 'search'] as $name) {

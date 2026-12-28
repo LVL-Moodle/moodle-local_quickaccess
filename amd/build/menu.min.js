@@ -17,6 +17,32 @@ define(['local_quickaccess/ui'], function(ui) {
     };
     const branch = item => item.kind === 'category';
     // Read only presentation classes from the site's own drawer, never its state or links.
+    const disclosure = (toggle, body, initial, remember) => {
+        let motion;
+        body.id = 'lqa-contents';
+        toggle.setAttribute('aria-controls', body.id);
+        toggle.setAttribute('aria-expanded', String(initial));
+        body.hidden = !initial;
+        toggle.onclick = () => {
+            const open = toggle.getAttribute('aria-expanded') !== 'true';
+            const start = body.hidden ? 0 : body.getBoundingClientRect().height;
+            motion?.cancel();
+            toggle.setAttribute('aria-expanded', String(open));
+            remember('main', open);
+            body.hidden = false;
+            body.inert = !open;
+            if (!body.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                body.hidden = !open;
+                return;
+            }
+            const end = open ? body.scrollHeight : 0;
+            motion = body.animate([
+                {height: start + 'px', overflow: 'hidden'},
+                {height: end + 'px', overflow: 'hidden'}
+            ], {duration: 260, easing: 'cubic-bezier(.22,.61,.36,1)'});
+            motion.onfinish = () => { body.hidden = !open; };
+        };
+    };
     const drawerTheme = (root, courses, expanded, remember) => {
         const previous = courses.previousElementSibling;
         const list = previous?.matches('ul') ? previous :
@@ -47,7 +73,7 @@ define(['local_quickaccess/ui'], function(ui) {
         const main = root.querySelector('details');
         const summary = main.querySelector('summary');
         const group = node('ul', classes(list, ['rui-flatnavigation']).join(' '));
-        const title = node('li', item.join(' '));
+        const title = node('li', item.join(' ') + ' lqa-title');
         const toggle = node('button', 'lqa-toggle');
         toggle.type = 'button';
         toggle.append(...summary.childNodes);
@@ -61,15 +87,7 @@ define(['local_quickaccess/ui'], function(ui) {
         if (manage) {
             decorate(manage);
         }
-        const show = open => {
-            body.hidden = !open;
-            toggle.setAttribute('aria-expanded', open);
-        };
-        show(title.hidden || expanded('main', main.open));
-        toggle.onclick = () => {
-            show(body.hidden);
-            remember('main', !body.hidden);
-        };
+        disclosure(toggle, body, title.hidden || expanded('main', main.open), remember);
         group.append(title, body);
         root.replaceChildren(group);
         if (sample) {
@@ -129,11 +147,19 @@ define(['local_quickaccess/ui'], function(ui) {
                 root.classList.add('lqa-float');
                 main.open = false;
             }
-            if (main.isConnected && root.querySelector('summary').hidden) {
-                main.open = true;
-            } else if (main.isConnected) {
-                main.open = expanded('main', main.open);
-                main.ontoggle = () => remember('main', main.open);
+            if (main.isConnected) {
+                const summary = main.querySelector('summary');
+                const title = node('div', 'lqa-title');
+                const toggle = node('button', 'lqa-toggle');
+                toggle.type = 'button';
+                toggle.append(...summary.childNodes);
+                title.hidden = summary.hidden;
+                title.append(toggle);
+                summary.remove();
+                const body = node('div', 'lqa-body');
+                body.append(...main.childNodes);
+                disclosure(toggle, body, title.hidden || expanded('main', main.open), remember);
+                main.replaceWith(title, body);
             }
         }
         let busy = false;
@@ -153,6 +179,9 @@ define(['local_quickaccess/ui'], function(ui) {
                 if (dialog) {
                     dialog.close();
                 }
+                if (payload.op === 'save' && !payload.id && !cfg.panel) {
+                    root.querySelector('.lqa-toggle[aria-expanded=false]')?.click();
+                }
                 document.dispatchEvent(new CustomEvent('lqa:changed', {detail: result}));
             } catch (e) {
                 window.alert(labels.invalid);
@@ -170,7 +199,7 @@ define(['local_quickaccess/ui'], function(ui) {
             const close = button('times', labels.cancel, () => dialog.close());
             const head = node('header');
             head.append(node('strong', '', rename ? labels.heading : original ? labels.settings :
-                branch(row) ? labels.addbranch : labels.addlink), close);
+                labels.additem), close);
             form.append(head);
             const fields = {};
             const field = (name, type, value, caption = labels[name]) => {
@@ -198,7 +227,7 @@ define(['local_quickaccess/ui'], function(ui) {
             title.maxLength = rename ? 100 : 255;
             if (!rename) {
                 if (!branch(row)) {
-                    field('url', 'text', row.url).required = true;
+                    field('url', 'text', row.url, original ? labels.url : labels.optionalurl).required = !!original;
                     field('hint', 'text', row.hint);
                 }
                 const parents = field('parent', 'select');
@@ -208,7 +237,7 @@ define(['local_quickaccess/ui'], function(ui) {
                     if (excluded.has(item.parent)) {
                         excluded.add(item.id);
                     }
-                    if (branch(item) && !excluded.has(item.id)) {
+                    if (!excluded.has(item.id)) {
                         parents.add(new Option('—'.repeat(Math.min(depth, 14)) + ' ' + item.title, item.id));
                     }
                 });
@@ -312,7 +341,12 @@ define(['local_quickaccess/ui'], function(ui) {
                 for (const [key, el] of Object.entries(fields)) {
                     item[key] = el.type === 'checkbox' ? Number(el.checked) : el.value.trim();
                 }
-                if (!branch(item)) {
+                if (!original && !item.url) {
+                    item.kind = 'category';
+                    if (item.icon === 'link') {
+                        item.icon = 'folder';
+                    }
+                } else if (!branch(item)) {
                     item.kind = item.url.startsWith('https://') && !item.url.startsWith(M.cfg.wwwroot + '/') ?
                         'external' : row.kind === 'external' ? 'internal' : row.kind;
                 }
@@ -353,8 +387,7 @@ define(['local_quickaccess/ui'], function(ui) {
             return rows;
         };
         const drop = (target, item) => {
-            const before = e => item && (!branch(item) ||
-                e.clientY < target.getBoundingClientRect().top + target.offsetHeight * .28);
+            const before = e => item && e.clientY < target.getBoundingClientRect().top + target.offsetHeight * .28;
             target.ondragover = e => {
                 if (!dragged || dragged === item?.id) {
                     return;
@@ -376,10 +409,8 @@ define(['local_quickaccess/ui'], function(ui) {
             };
         };
         const tools = (line, item) => {
-            if (!item || branch(item)) {
-                line.append(button('folder-plus', labels.addbranch, () => openEditor(null, item?.id, 'category')),
-                    button('plus', labels.addlink, () => openEditor(null, item?.id, 'internal')));
-            }
+            line.append(button('plus', labels.additem + ' · ' + (item?.title || labels.root),
+                () => openEditor(null, item?.id, 'internal')));
             line.append(button('cog', item ? labels.settings + ' · ' + item.title : labels.heading,
                 () => openEditor(item, '', item ? '' : 'heading')));
             drop(line, item);
@@ -396,24 +427,46 @@ define(['local_quickaccess/ui'], function(ui) {
                 };
             }
         };
+        if (cfg.edit) {
+            if (cfg.panel) {
+                const heading = root.querySelector('.lqa-heading');
+                heading.className = 'lqa-title';
+                heading.replaceChildren(node('span', 'lqa-heading', cfg.heading));
+            }
+            const title = root.querySelector('.lqa-title');
+            tools(title);
+        }
         const render = () => {
             tree.replaceChildren();
             root.querySelector('.lqa-heading').textContent = cfg.heading;
-            if (cfg.edit) {
-                const top = node('div', 'lqa-top');
-                top.append(node('small', '', labels.root));
-                tools(top);
-                tree.append(top);
-                if (cfg.panel) {
-                    tree.append(node('small', '', labels.drag));
-                }
+            if (cfg.edit && cfg.panel) {
+                tree.append(node('small', '', labels.drag));
             }
             const q = search ? search.value.trim().toLowerCase() : '';
             const rows = ordered();
+            const nearest = new Map();
+            const depths = new Map();
+            const parents = new Set();
+            for (const row of rows) {
+                const item = row.item;
+                const parent = nearest.get(item.parent) || '';
+                if (!cfg.edit && !branch(item) && !(media.matches ? item.phone : item.desktop)) {
+                    nearest.set(item.id, parent);
+                    row.omit = true;
+                    continue;
+                }
+                nearest.set(item.id, item.id);
+                depths.set(item.id, (depths.get(parent) ?? -1) + 1);
+                row.depth = depths.get(item.id);
+                row.item = {...item, parent};
+            }
             const keep = new Set();
             const urls = new Set();
             const matched = new Set();
-            rows.forEach(({item}) => {
+            rows.forEach(({item, omit}) => {
+                if (omit) {
+                    return;
+                }
                 if (q && (matched.has(item.parent) || item.title.toLowerCase().includes(q))) {
                     matched.add(item.id);
                 }
@@ -428,6 +481,7 @@ define(['local_quickaccess/ui'], function(ui) {
             for (let n = rows.length - 1; n >= 0; n--) {
                 const item = rows[n].item;
                 if (keep.has(item.id) && item.parent) {
+                    parents.add(item.parent);
                     keep.add(item.parent);
                 }
             }
@@ -444,14 +498,17 @@ define(['local_quickaccess/ui'], function(ui) {
                 symbol.style.color = item.color;
                 control.append(symbol, node('span', '', item.title));
                 control.title = item.hint;
-                if (branch(item)) {
-                    const open = !!q || expanded(item.id, cfg.panel || item.open);
+                let expand;
+                if (branch(item) || parents.has(item.id)) {
+                    expand = branch(item) ? control : node('button', 'lqa-expand');
+                    expand.setAttribute('aria-label', item.title);
+                    const open = !!q || expanded(item.id, cfg.panel || (branch(item) && item.open));
                     if (open) {
                         shown.add(item.id);
                     }
-                    control.type = 'button';
-                    control.setAttribute('aria-expanded', open);
-                    control.onclick = () => {
+                    expand.type = 'button';
+                    expand.setAttribute('aria-expanded', open);
+                    expand.onclick = () => {
                         if (search) {
                             search.value = '';
                         }
@@ -459,7 +516,8 @@ define(['local_quickaccess/ui'], function(ui) {
                         render();
                         tree.querySelector('[data-id="' + item.id + '"] button')?.focus();
                     };
-                } else {
+                }
+                if (!branch(item)) {
                     control.href = item.href || (item.url.startsWith('/') ? M.cfg.wwwroot + item.url : item.url);
                     control.draggable = false;
                     if (item.open || cfg.panel) {
@@ -471,6 +529,9 @@ define(['local_quickaccess/ui'], function(ui) {
                     theme(line, control);
                 }
                 line.append(control);
+                if (expand && expand !== control) {
+                    line.append(expand);
+                }
                 if (cfg.edit) {
                     if (!item.active) {
                         control.style.opacity = '.55';

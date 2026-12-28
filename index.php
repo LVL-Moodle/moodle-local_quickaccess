@@ -33,9 +33,7 @@ $iscat = $tab === 'categories';
 $list = $iscat || $tab === 'shortcuts';
 $subset = [];
 foreach ($rows as $id => $item) {
-    if ($item['kind'] === 'category') {
-        $parents[$id] = $item['title'];
-    }
+    $parents[$id] = $item['title'];
     if (($item['kind'] === 'category') === $iscat) {
         $subset[$id] = $item;
     }
@@ -152,6 +150,13 @@ try {
                 unset($fields['kind'], $fields['url'], $fields['phone'], $fields['desktop'], $fields['hint']);
             }
             $fields['inherit'] = $row['inherit'] ?? 0;
+            $excluded = [$edit => true];
+            foreach (menu::ordered($data['items']) as $candidate) {
+                if (isset($excluded[$candidate['parent']])) {
+                    $excluded[$candidate['id']] = true;
+                }
+            }
+            $parents = array_diff_key($parents, $excluded);
             $fields['position'] = $edit === 'new' ? count($subset) + 1 : array_search($edit, array_keys($subset)) + 1;
         } else {
             $appearance = array_flip(['heading', 'symbol', 'showtitle', 'showicons', 'size', 'compact', 'gap']);

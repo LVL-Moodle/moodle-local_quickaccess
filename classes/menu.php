@@ -95,7 +95,6 @@ final class menu {
         }
         $roles = self::roles();
         $ids = [];
-        $categories = ['' => true];
         foreach ($data['items'] as &$item) {
             if (!is_array($item) || count($item) !== (array_key_exists('inherit', $item) ? 14 : 13) ||
                     !in_array(array_key_exists('inherit', $item) ? $item['inherit'] : 0, [0, 1], true)) {
@@ -126,7 +125,6 @@ final class menu {
                 if ($item['url'] !== '') {
                     $fail();
                 }
-                $categories[$item['id']] = true;
             } else {
                 $item['url'] = self::url($item['url']);
                 if (!in_array($item['kind'], ['page', 'plugin', 'internal', 'external'], true)
@@ -136,11 +134,6 @@ final class menu {
             }
         }
         unset($item);
-        foreach ($data['items'] as $row) {
-            if (!isset($categories[$row['parent']])) {
-                $fail();
-            }
-        }
         self::ordered($data['items']);
         return $data;
     }
@@ -171,26 +164,23 @@ final class menu {
 
     public static function merge(array $old, array $new): array {
         $map = [];
-        foreach ([true, false] as $group) {
-            foreach (self::ordered($new['items']) as $row) {
-                if (($row['kind'] === 'category') !== $group) {
-                    continue;
-                }
-                $row['parent'] = $map[$row['parent']] ?? '';
-                foreach ($old['items'] as $existing) {
-                    if ($row['id'] === $existing['id'] || ($group
-                            ? ($existing['kind'] === 'category' && $existing['parent'] === $row['parent'] && $existing['title'] === $row['title'])
-                            : $existing['url'] === $row['url'])) {
-                        if ($group && $existing['kind'] !== 'category') {
-                            throw new \InvalidArgumentException('conflict');
-                        }
-                        $map[$row['id']] = $existing['id'];
-                        continue 2;
+        foreach (self::ordered($new['items']) as $row) {
+            $group = $row['kind'] === 'category';
+            $row['parent'] = $row['parent'] === '' ? '' : $map[$row['parent']];
+            foreach ($old['items'] as $existing) {
+                $sameparent = $existing['parent'] === $row['parent'];
+                $duplicate = $group ? ($existing['kind'] === 'category' && $existing['title'] === $row['title'])
+                    : $existing['url'] === $row['url'];
+                if ($row['id'] === $existing['id'] || ($sameparent && $duplicate)) {
+                    if ($group !== ($existing['kind'] === 'category')) {
+                        throw new \InvalidArgumentException('conflict');
                     }
+                    $map[$row['id']] = $existing['id'];
+                    continue 2;
                 }
-                $map[$row['id']] = $row['id'];
-                $old['items'][] = $row;
             }
+            $map[$row['id']] = $row['id'];
+            $old['items'][] = $row;
         }
         return $old;
     }

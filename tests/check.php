@@ -96,6 +96,23 @@ $deep['items'][600]['inherit'] = 0;
 check(!local_quickaccess\sidebar::visible($deep));
 $deep['items'][1200]['parent'] = $parent;
 rejects(fn() => menu::validate($deep));
+// A link can own another link and a folder. Explicit grants outrank inherited restrictions.
+$root = array_replace($row, ['roles' => [], 'url' => '/private/']);
+$child = array_replace($row, ['id' => 'bacdef1234567890', 'parent' => $root['id'], 'inherit' => 1]);
+$folder = array_replace($child, ['id' => 'cccccccccccccccc', 'parent' => $child['id'], 'kind' => 'category', 'url' => '']);
+$leaf = array_replace($child, ['id' => 'dddddddddddddddd', 'parent' => $folder['id'], 'url' => '/public/']);
+$tree = menu::validate(array_replace($data, ['items' => [$leaf, $folder, $child, $root]]));
+check(!local_quickaccess\sidebar::visible($tree));
+$tree['items'][2]['inherit'] = 0;
+$view = local_quickaccess\sidebar::visible($tree);
+check(count($view) === 3 && $view[0]['parent'] === '' && $view[0]['id'] === $child['id']);
+check(!str_contains(json_encode($view), $root['id']) && !str_contains(json_encode($view), 'private'));
+$merged = menu::validate(menu::merge(array_replace($data, ['items' => []]), $tree));
+check(local_quickaccess\sidebar::visible($merged) === $view);
+$tree['items'][3]['active'] = 0;
+check(!local_quickaccess\sidebar::visible($tree));
+$tree['items'][3]['parent'] = $leaf['id'];
+rejects(fn() => menu::validate($tree));
 $library = file_get_contents(__DIR__ . '/../pix/library.svg');
 preg_match_all('/<symbol id="qa-([a-z0-9-]+)"/', $library, $symbols);
 check($symbols[1] === explode(' ', menu::ICONS));
@@ -110,9 +127,9 @@ if (isset($argv[1])) {
         check($zip->locateName('quickaccess/' . $required) !== false);
     }
     $zip->close();
-    $asset = ['hash' => hash_file('sha256', $file), 'version' => '0.2.3-beta'];
+    $asset = ['hash' => hash_file('sha256', $file), 'version' => '0.3.0-beta'];
     updater::verify($file, $asset, 0);
-    rejects(fn() => updater::verify($file, $asset, 2026122803));
+    rejects(fn() => updater::verify($file, $asset, 2026122804));
     $asset['hash'] = str_repeat('0', 64);
     rejects(fn() => updater::verify($file, $asset, 0));
 }

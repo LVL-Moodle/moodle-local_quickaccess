@@ -9,6 +9,17 @@ define(['local_quickaccess/ui'], function(ui) {
         const title = get('#id_title, #id_heading');
         const colour = get('#id_color');
         const preview = get('#lqa-preview');
+        const parent = get('#id_parent');
+        const inherit = get('#id_inherit');
+        if (parent && inherit) {
+            const adding = new URL(location.href).searchParams.get('edit') === 'new';
+            parent.addEventListener('change', () => {
+                if (adding || !parent.value) {
+                    inherit.checked = Boolean(parent.value);
+                    inherit.dispatchEvent(new Event('change', {bubbles: true}));
+                }
+            });
+        }
         if (catalog) {
             catalog.oninput = () => {
                 const choice = [...catalog.list.options].find(o => o.value === catalog.value);
