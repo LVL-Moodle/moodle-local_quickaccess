@@ -79,9 +79,10 @@ final class sidebar {
         }
         $data = menu::read();
         $o = $data['options'];
-        $edit = $PAGE->user_is_editing() && self::editable();
+        $editing = $PAGE->user_is_editing();
+        $edit = $editing && self::editable();
         $config = self::config($data, $edit, false);
-        $manage = $o['management'] && menu::allowed('manage');
+        $manage = $editing && $o['management'] && menu::allowed('manage');
         if (!$o['enabled'] || (!$config['items'] && !$manage && !$edit)) {
             return;
         }

@@ -20,6 +20,70 @@ define([], function() {
         return b;
     };
     const branch = item => item.kind === 'category';
+    // Read only presentation classes from the site's own drawer, never its state or links.
+    const drawerTheme = (root, courses, expanded, remember) => {
+        const previous = courses.previousElementSibling;
+        const list = previous?.matches('ul') ? previous :
+            courses.parentElement.querySelector('ul.rui-flatnavigation:not(#myCoursesList)');
+        const sample = list?.querySelector('a:not(.active):not([aria-current])') || list?.querySelector('a');
+        const classes = (el, fallback) => {
+            const names = [...(el?.classList || [])].filter(name => /^rui-[a-z0-9-]+$/i.test(name) &&
+                !/active|current|hidden|disabled|collapsed/.test(name));
+            return names.length ? names : fallback;
+        };
+        const link = classes(sample, ['rui-sidebar-nav-item-link']);
+        const button = classes(courses.querySelector('#myCoursesBtn'), ['rui-sidebar-abtn', ...link]);
+        const item = classes(sample?.closest('li'), ['rui-sidebar-nav-item']);
+        const decorate = control => {
+            control.classList.add(...(control.tagName === 'A' ? link : button));
+            const i = control.querySelector('i');
+            const wrap = node('span', 'rui-sidebar-nav-icon');
+            i.before(wrap);
+            wrap.append(i);
+            const text = control.lastChild;
+            if (text.nodeType === Node.TEXT_NODE) {
+                text.replaceWith(node('span', 'rui-sidebar-nav-text', text.textContent));
+            } else {
+                text.classList.add('rui-sidebar-nav-text');
+            }
+        };
+        root.classList.add('lqa-themed');
+        const main = root.querySelector('details');
+        const summary = main.querySelector('summary');
+        const group = node('ul', classes(list, ['rui-flatnavigation']).join(' '));
+        const title = node('li', item.join(' '));
+        const toggle = node('button', 'lqa-toggle');
+        toggle.type = 'button';
+        toggle.append(...summary.childNodes);
+        decorate(toggle);
+        title.append(toggle);
+        title.hidden = summary.hidden;
+        summary.remove();
+        const body = node('li', 'lqa-body');
+        body.append(...main.childNodes);
+        const manage = body.querySelector('.lqa-manage');
+        if (manage) {
+            decorate(manage);
+        }
+        const show = open => {
+            body.hidden = !open;
+            toggle.setAttribute('aria-expanded', open);
+        };
+        show(title.hidden || expanded('main', main.open));
+        toggle.onclick = () => {
+            show(body.hidden);
+            remember('main', !body.hidden);
+        };
+        group.append(title, body);
+        root.replaceChildren(group);
+        if (sample) {
+            root.style.setProperty('--qa-ink', getComputedStyle(sample).color);
+        }
+        return (line, control) => {
+            line.classList.add(...item);
+            decorate(control);
+        };
+    };
     const init = panel => {
         const root = document.querySelector(panel ? '#lqa-panel' : '#local-quickaccess');
         if (!root || root.dataset.ready) {
@@ -51,11 +115,13 @@ define([], function() {
                 } catch (e) { /* Optional browser storage. */ }
             }
         };
+        let theme;
         if (!cfg.panel) {
             const courses = document.querySelector('#nav-drawer .rui-sidebar-mycourses');
             const drawer = document.querySelector('#nav-drawer .nav-drawer-container, #theme_boost-drawers-courseindex .drawercontent, #theme_boost-drawers-blocks .drawercontent, #nav-drawer');
             const main = root.querySelector('details');
             if (courses) {
+                theme = drawerTheme(root, courses, expanded, remember);
                 courses.insertAdjacentElement(cfg.below ? 'afterend' : 'beforebegin', root);
             } else if (drawer) {
                 drawer.prepend(root);
@@ -64,9 +130,9 @@ define([], function() {
                 root.classList.add('lqa-float');
                 main.open = false;
             }
-            if (root.querySelector('summary').hidden) {
+            if (main.isConnected && root.querySelector('summary').hidden) {
                 main.open = true;
-            } else {
+            } else if (main.isConnected) {
                 main.open = expanded('main', main.open);
                 main.ontoggle = () => remember('main', main.open);
             }
@@ -387,6 +453,9 @@ define([], function() {
                         control.target = '_blank';
                         control.rel = 'noopener noreferrer';
                     }
+                }
+                if (theme) {
+                    theme(line, control);
                 }
                 line.append(control);
                 if (cfg.edit) {

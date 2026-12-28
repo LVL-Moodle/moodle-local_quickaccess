@@ -1,4 +1,4 @@
-#local-quickaccess {
+#local-quickaccess:not(.lqa-themed) {
     margin: 1rem 0;
     padding: .45rem;
     border-radius: .4rem;
@@ -8,7 +8,7 @@
     color: inherit;
     text-align: start;
 }
-#local-quickaccess :is(a, summary) {
+#local-quickaccess:not(.lqa-themed) :is(a, summary) {
     display: flex;
     align-items: center;
     color: inherit;
@@ -19,12 +19,12 @@
     border-radius: .35rem;
 }
 #local-quickaccess.lqa-compact :is(a, summary) { padding-block: .25rem; }
-#local-quickaccess :is(a, summary):hover { background: rgba(127, 142, 165, .22); }
+#local-quickaccess:not(.lqa-themed) :is(a, summary):hover { background: rgba(127, 142, 165, .22); }
 #local-quickaccess summary::after { content: "⌄"; margin-inline-start: auto; }
 #local-quickaccess details[open] > summary::after { transform: rotate(180deg); }
 #local-quickaccess i { font-size: var(--qa-size); width: 1.2em; text-align: center; }
 #local-quickaccess details details { padding-inline-start: .7rem; }
-#local-quickaccess .lqa-manage { border-top: 1px solid rgba(127,142,165,.35); }
+#local-quickaccess:not(.lqa-themed) .lqa-manage { border-top: 1px solid rgba(127,142,165,.35); }
 #local-quickaccess [hidden], #local-quickaccess.lqa-noicons a i { display: none; }
 #local-quickaccess.lqa-float {
     position: fixed;
@@ -63,12 +63,12 @@
     border-inline-start: 2px solid transparent;
     margin-block: var(--qa-gap, 2px);
 }
-.lqa-tree .lqa-line:has([aria-expanded=true]) { background: #849ab421; border-color: currentColor; }
-.lqa-tree .lqa-line:hover, .lqa-tree .lqa-tool:hover { background: #839ebe33; }
+:is(#lqa-panel, #local-quickaccess:not(.lqa-themed)) .lqa-tree .lqa-line:has([aria-expanded=true]) { background: #849ab421; border-color: currentColor; }
+:is(#lqa-panel, #local-quickaccess:not(.lqa-themed)) .lqa-tree .lqa-line:hover, .lqa-tree .lqa-tool:hover { background: #839ebe33; }
 .lqa-tree .lqa-line[draggable=true] { cursor: grab; }
 .lqa-tree [data-drop=inside] { outline: 2px dashed #559df7; }
 .lqa-tree [data-drop=before] { box-shadow: inset 0 3px #559df7; }
-.lqa-tree .lqa-label, #local-quickaccess .lqa-tree .lqa-label {
+#lqa-panel .lqa-tree .lqa-label, #local-quickaccess:not(.lqa-themed) .lqa-tree .lqa-label {
     display: flex;
     gap: .45rem;
     align-items: center;
@@ -133,3 +133,38 @@
 .lqa-editor legend { font-size: 1rem; font-weight: 600; }
 .lqa-editor .lqa-roles { max-height: 10rem; overflow: auto; }
 .lqa-editor .lqa-sample { padding: .6rem; overflow-wrap: anywhere; background: #849ab41a; border-radius: .5rem; }
+
+
+/* The RUI drawer owns the palette, typography, background, radius and hover. */
+#local-quickaccess.lqa-themed {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+#local-quickaccess.lqa-themed .lqa-line {
+    margin-block: max(0px, calc(var(--qa-gap) - 3px));
+    border: 0;
+}
+#local-quickaccess.lqa-themed :is(.lqa-toggle, .lqa-label, .lqa-manage) {
+    display: flex;
+    box-sizing: border-box;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    text-align: start;
+    white-space: normal;
+    cursor: pointer;
+}
+#local-quickaccess.lqa-themed .lqa-label { flex: 1; }
+#local-quickaccess.lqa-themed .lqa-toggle::after {
+    content: "";
+    width: .42rem;
+    height: .42rem;
+    margin-inline-start: auto;
+    border-right: 1.5px solid;
+    border-bottom: 1.5px solid;
+    transform: rotate(45deg);
+}
+#local-quickaccess.lqa-themed .lqa-toggle[aria-expanded=true]::after { transform: rotate(225deg); }
+#local-quickaccess.lqa-themed [hidden] { display: none !important; }
+#local-quickaccess.lqa-themed.lqa-noicons .lqa-label .rui-sidebar-nav-icon { display: none; }
+#local-quickaccess.lqa-themed :is(.lqa-tool, .lqa-top) { color: var(--qa-ink, inherit); }
