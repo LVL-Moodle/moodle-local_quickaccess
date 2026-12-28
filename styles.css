@@ -140,6 +140,9 @@
     max-width: 100%;
     overflow-wrap: anywhere;
 }
+#nav-drawer * + #local-quickaccess.lqa-themed:has(+ .rui-sidebar-mycourses) {
+    margin-block-start: 20px;
+}
 #local-quickaccess.lqa-themed .lqa-line {
     margin-block: max(0px, calc(var(--qa-gap) - 3px));
     border: 0;
