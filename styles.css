@@ -20,12 +20,10 @@
 }
 #local-quickaccess.lqa-compact :is(a, summary) { padding-block: .25rem; }
 #local-quickaccess:not(.lqa-themed) :is(a, summary):hover { background: rgba(127, 142, 165, .22); }
-#local-quickaccess summary::after { content: "⌄"; margin-inline-start: auto; }
-#local-quickaccess details[open] > summary::after { transform: rotate(180deg); }
-#local-quickaccess i { font-size: var(--qa-size); width: 1.2em; text-align: center; }
+#local-quickaccess .lqa-glyph { font-size: var(--qa-size); width: 1.2em; text-align: center; }
 #local-quickaccess details details { padding-inline-start: .7rem; }
 #local-quickaccess:not(.lqa-themed) .lqa-manage { border-top: 1px solid rgba(127,142,165,.35); }
-#local-quickaccess [hidden], #local-quickaccess.lqa-noicons a i { display: none; }
+#local-quickaccess [hidden], #local-quickaccess.lqa-noicons a .lqa-glyph { display: none; }
 #local-quickaccess.lqa-float {
     position: fixed;
     inset-inline-start: 1rem;
@@ -85,19 +83,6 @@
     white-space: normal;
 }
 #local-quickaccess.lqa-compact .lqa-tree .lqa-label { padding-block: .25rem; }
-.lqa-tree .lqa-label[aria-expanded]::after {
-    content: "";
-    margin-inline-start: auto;
-    width: .43rem;
-    height: .43rem;
-    flex-shrink: 0;
-    border-inline-end: 1.5px solid;
-    border-bottom: 1.5px solid;
-    transform: rotate(-45deg);
-}
-.lqa-tree:dir(rtl) [aria-expanded]::after { transform: rotate(45deg); }
-.lqa-tree .lqa-label[aria-expanded=true]::after { transform: rotate(45deg); }
-.lqa-tree:dir(rtl) .lqa-label[aria-expanded=true]::after { transform: rotate(-45deg); }
 .lqa-tree .lqa-tool, .lqa-editor .lqa-tool {
     padding: .15rem;
     border: 0;
@@ -107,7 +92,7 @@
     min-width: 1.55rem;
     border-radius: .35rem;
 }
-#local-quickaccess .lqa-tool i { font-size: 14px; }
+#local-quickaccess .lqa-tool .lqa-glyph { font-size: 14px; }
 .lqa-editor {
     background: var(--bs-body-bg, Canvas);
     color: var(--bs-body-color, CanvasText);
@@ -158,16 +143,77 @@
     cursor: pointer;
 }
 #local-quickaccess.lqa-themed .lqa-label { flex: 1; }
-#local-quickaccess.lqa-themed .lqa-toggle::after {
-    content: "";
-    width: .42rem;
-    height: .42rem;
-    margin-inline-start: auto;
-    border-right: 1.5px solid;
-    border-bottom: 1.5px solid;
-    transform: rotate(45deg);
-}
-#local-quickaccess.lqa-themed .lqa-toggle[aria-expanded=true]::after { transform: rotate(225deg); }
 #local-quickaccess.lqa-themed [hidden] { display: none !important; }
 #local-quickaccess.lqa-themed.lqa-noicons .lqa-label .rui-sidebar-nav-icon { display: none; }
 #local-quickaccess.lqa-themed :is(.lqa-tool, .lqa-top) { color: var(--qa-ink, inherit); }
+
+
+/* Physical chevrons are independent of the theme's RTL transform rules. */
+#local-quickaccess .lqa-toggle::after,
+#local-quickaccess summary::after,
+.lqa-tree .lqa-label[aria-expanded]::after {
+    content: "" !important;
+    flex: 0 0 .85rem;
+    width: .85rem;
+    height: .85rem;
+    margin-inline-start: auto;
+    background: currentColor !important;
+    border: 0 !important;
+    transform: none !important;
+    clip-path: polygon(68% 5%, 78% 15%, 43% 50%, 78% 85%, 68% 95%, 23% 50%);
+}
+#local-quickaccess .lqa-toggle[aria-expanded=true]::after,
+#local-quickaccess details[open] > summary::after,
+.lqa-tree .lqa-label[aria-expanded=true]::after {
+    clip-path: polygon(5% 32%, 15% 22%, 50% 57%, 85% 22%, 95% 32%, 50% 77%);
+}
+.lqa-glyph { display: inline-block; vertical-align: -.125em; flex-shrink: 0; fill: currentColor; }
+#lqa-admin dialog { padding: 1rem; width: min(94vw, 38rem); max-height: 86vh; }
+.lqa-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(2.95rem, 1fr));
+    gap: .35rem;
+    margin-block: .75rem;
+    max-height: 50vh;
+    overflow: auto;
+    padding: .2rem;
+}
+.lqa-grid .lqa-choice {
+    font-size: 1.35rem;
+    background: transparent;
+    color: inherit;
+    border: 1px solid currentColor;
+    border-color: color-mix(in srgb, currentColor 22%, transparent);
+    border-radius: .45rem;
+    min-height: 3rem;
+    cursor: pointer;
+}
+.lqa-grid .lqa-choice[hidden] { display: none !important; }
+.lqa-grid .lqa-choice:is(:hover, :focus-visible) { background: #598eff30; outline: 2px solid #598eff; }
+.lqa-library { margin-block: .7rem; }
+.lqa-library summary { cursor: pointer; padding: .4rem; }
+.lqa-library .lqa-grid { max-height: 28vh; }
+:is(#lqa-admin, #lqa-updates) :is(.table-responsive, table, thead, tbody, th, td, tr) {
+    --bs-table-bg: transparent;
+    --bs-table-color: inherit;
+    background-color: transparent !important;
+    color: inherit !important;
+    box-shadow: none !important;
+}
+:is(#lqa-admin, #lqa-updates) tbody tr:hover { background-color: #849ab41a !important; }
+:is(#lqa-admin, #lqa-updates, .lqa-editor).lqa-dark {
+    color-scheme: dark;
+    --lqa-bg: #191b20;
+    --lqa-fg: #e4e7ee;
+}
+#lqa-admin.lqa-dark :is(dialog, .card, pre, .form-control, select, option, .form-autocomplete-suggestions, .alert-info),
+#lqa-updates.lqa-dark pre,
+.lqa-editor.lqa-dark,
+.lqa-editor.lqa-dark :is(header, footer, .form-control, select, option) {
+    background-color: var(--lqa-bg) !important;
+    color: var(--lqa-fg) !important;
+    border-color: #58606c !important;
+}
+#lqa-admin.lqa-dark :is(.table-responsive, table, th, td),
+#lqa-updates.lqa-dark :is(table, th, td) { border-color: #454b55 !important; }
+:is(#lqa-admin, #lqa-updates).lqa-dark table :is(a, .btn-link) { color: #a7c5ff; }

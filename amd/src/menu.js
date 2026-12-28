@@ -1,15 +1,11 @@
-define([], function() {
+define(['local_quickaccess/ui'], function(ui) {
     const node = (tag, cls = '', value = '') => {
         const el = document.createElement(tag);
         el.className = cls;
         el.textContent = value;
         return el;
     };
-    const icon = name => {
-        const i = node('i', 'fa fa-' + name);
-        i.setAttribute('aria-hidden', 'true');
-        return i;
-    };
+    const icon = ui.icon;
     const button = (name, title, action) => {
         const b = node('button', 'lqa-tool');
         b.type = 'button';
@@ -36,7 +32,7 @@ define([], function() {
         const item = classes(sample?.closest('li'), ['rui-sidebar-nav-item']);
         const decorate = control => {
             control.classList.add(...(control.tagName === 'A' ? link : button));
-            const i = control.querySelector('i');
+            const i = control.querySelector('.lqa-glyph');
             const wrap = node('span', 'rui-sidebar-nav-icon');
             i.before(wrap);
             wrap.append(i);
@@ -90,6 +86,9 @@ define([], function() {
             return;
         }
         root.dataset.ready = '1';
+        if (!panel) {
+            ui.decorate(root);
+        }
         const tree = root.querySelector('.lqa-tree');
         const cfg = JSON.parse(tree.dataset.config);
         delete tree.dataset.config;
@@ -217,6 +216,18 @@ define([], function() {
                 const symbol = field('icon', 'select');
                 cfg.icons.forEach(name => symbol.add(new Option(name, name)));
                 symbol.value = row.icon;
+                const library = node('details', 'lqa-library');
+                const iconFilter = node('input', 'form-control');
+                iconFilter.type = 'search';
+                iconFilter.placeholder = labels.search;
+                const grid = node('div');
+                library.append(node('summary', '', labels.icon), iconFilter, grid);
+                library.ontoggle = () => {
+                    if (library.open && !grid.childElementCount) {
+                        ui.grid(grid, iconFilter, symbol, () => { library.open = false; });
+                    }
+                };
+                form.append(library);
                 const color = field('color', 'text', row.color);
                 color.placeholder = '#3574ba';
                 color.pattern = '#[0-9a-fA-F]{6}';
@@ -312,7 +323,9 @@ define([], function() {
                 save({op: 'save', id: row.id, item}, dialog);
             };
             dialog.append(form);
+            dialog.id = 'lqa-tree-editor';
             document.body.append(dialog);
+            ui.theme(dialog.id);
             dialog.onclose = () => dialog.remove();
             dialog.showModal();
             title.focus();

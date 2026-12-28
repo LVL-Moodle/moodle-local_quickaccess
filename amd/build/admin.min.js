@@ -1,6 +1,8 @@
-define([], function() {
+define(['local_quickaccess/ui'], function(ui) {
     return {init: function(confirmText, invalid, reset) {
         const root = document.querySelector('#lqa-admin');
+        ui.theme('lqa-admin');
+        ui.decorate(root);
         const get = selector => root.querySelector(selector);
         const catalog = get('#lqa-catalog');
         const icon = get('#id_icon, #id_symbol');
@@ -19,8 +21,7 @@ define([], function() {
         }
         if (icon) {
             const render = () => {
-                const i = document.createElement('i');
-                i.className = 'fa fa-' + icon.value;
+                const i = ui.icon(icon.value);
                 i.style.color = colour ? colour.value : '';
                 preview.replaceChildren(i, ' ' + title.value);
             };
@@ -45,24 +46,7 @@ define([], function() {
             const dialog = get('dialog');
             get('#lqa-icons').onclick = () => dialog.showModal();
             get('dialog > button').onclick = () => dialog.close();
-            for (const option of icon.options) {
-                const b = document.createElement('button');
-                b.type = 'button';
-                b.className = 'btn btn-outline-secondary fa fa-' + option.value;
-                b.title = option.value;
-                b.setAttribute('aria-label', option.value);
-                b.onclick = () => {
-                    icon.value = option.value;
-                    render();
-                    dialog.close();
-                };
-                get('dialog div').append(b);
-            }
-            get('dialog input').oninput = e => {
-                get('dialog div').querySelectorAll('button').forEach(b => {
-                    b.hidden = !b.title.includes(e.target.value.toLowerCase());
-                });
-            };
+            ui.grid(get('dialog div'), get('dialog input'), icon, () => dialog.close());
             root.addEventListener('input', render);
             render();
         } else if (preview) {
@@ -126,7 +110,7 @@ define([], function() {
         let asc = 1;
         table.querySelectorAll('th button').forEach((b, i) => {
             b.onclick = () => {
-                const value = r => i === 1 ? r.cells[2].firstChild.className : r.cells[i + 1].textContent;
+                const value = r => i === 1 ? r.cells[2].querySelector('use').getAttribute('href') : r.cells[i + 1].textContent;
                 body.append(...rows().sort((a, b) => asc * value(a).localeCompare(value(b), undefined, {numeric: true})));
                 asc *= -1;
             };

@@ -1,11 +1,11 @@
 # مدیریت دسترسی سریع | Quick Access
 
-افزونهٔ محلی Moodle 5.0.1+ با نام فنی `local_quickaccess`، نسخهٔ آزمایشی 0.2.2-beta. برای رابط فارسی، بستهٔ زبان فارسی مودل را نصب و زبان حساب را فارسی کنید.
+افزونهٔ محلی Moodle 5.0.1+ با نام فنی `local_quickaccess`، نسخهٔ آزمایشی 0.2.3-beta. برای رابط فارسی، بستهٔ زبان فارسی مودل را نصب و زبان حساب را فارسی کنید.
 
 ## نصب
 
 ۱. از سایت و پایگاه داده نسخهٔ پشتیبان بگیرید و ابتدا روی سامانهٔ آزمایشی نصب کنید.
-۲. از [صفحهٔ انتشار](https://github.com/LVL-Moodle/moodle-local_quickaccess/releases/tag/v0.2.2-beta) فایل [quickaccess.zip](https://github.com/LVL-Moodle/moodle-local_quickaccess/releases/download/v0.2.2-beta/quickaccess.zip) را بگیرید. در «مدیریت سایت ← افزونه‌ها ← نصب افزونه‌ها» آن را بارگذاری و اعتبارسنجی و نصب را تأیید کنید.
+۲. از [صفحهٔ انتشار](https://github.com/LVL-Moodle/moodle-local_quickaccess/releases/tag/v0.2.3-beta) فایل [quickaccess.zip](https://github.com/LVL-Moodle/moodle-local_quickaccess/releases/download/v0.2.3-beta/quickaccess.zip) را بگیرید. در «مدیریت سایت ← افزونه‌ها ← نصب افزونه‌ها» آن را بارگذاری و اعتبارسنجی و نصب را تأیید کنید.
 ۳. در نصب دستی پوشهٔ quickaccess را زیر local قرار دهید و «مدیریت سایت ← اعلان‌ها» را باز کنید. برای به‌روزرسانی از پنل، PHP Zip و دسترسی خروجی HTTPS به GitHub لازم است.
 ۴. به «مدیریت سایت ← افزونه‌ها ← افزونه‌های محلی ← مدیریت دسترسی سریع» یا `/local/quickaccess/index.php` بروید.
 
@@ -45,3 +45,9 @@
 ## توسعه
 
 Run `php tests/check.php` with PHP 8.3 and mbstring. With ZipArchive installed, pass a packaged ZIP as the first argument to check its layout and update metadata. Keep AMD build files in sync with their sources. Release tags must match version.php. GPL-3.0-or-later applies to the plugin including adapted updater code. See COPYING and the original repository LICENSE.
+
+## آیکون‌ها
+
+کتابخانهٔ محلی شامل ۲۷۳ آیکون است. نام انگلیسی آیکون را جستجو کنید و برای انتخاب روی تصویر بزنید. نام‌های نسخه‌های قبلی پشتیبانی می‌شوند.
+
+The SVG symbols in pix/library.svg were converted from Moodle’s bundled Font Awesome Free 6.7.2 solid glyphs. Copyright 2024 Fonticons, Inc. [Font Awesome](https://fontawesome.com/) icons are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Outlines have been converted to SVG paths, aligned to symbol viewboxes and grouped in a local sprite.

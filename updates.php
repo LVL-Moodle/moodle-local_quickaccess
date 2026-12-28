@@ -31,7 +31,9 @@ if (data_submitted()) {
 $cfg = get_config($p);
 $latest = json_decode($cfg->latest ?? '',true);
 $new = $latest && version_compare($latest['version'],$plugin->release,'>');
+$PAGE->requires->js_call_amd('local_quickaccess/ui', 'theme', ['lqa-updates']);
 echo $OUTPUT->header();
+echo '<div id="lqa-updates">';
 echo $OUTPUT->heading(get_string('update2', 'local_quickaccess'));
 if ($error || !empty($cfg->checkfailed)) {
     echo $OUTPUT->notification(s($error ?: get_string('update3', 'local_quickaccess')),'warning');
@@ -59,4 +61,5 @@ if ($latest) {
         echo '<p>' . get_string('update18', 'local_quickaccess') . '</p>';
     }
 }
+echo '</div>';
 echo $OUTPUT->footer();

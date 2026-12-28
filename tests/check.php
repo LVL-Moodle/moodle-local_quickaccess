@@ -96,18 +96,23 @@ $deep['items'][600]['inherit'] = 0;
 check(!local_quickaccess\sidebar::visible($deep));
 $deep['items'][1200]['parent'] = $parent;
 rejects(fn() => menu::validate($deep));
+$library = file_get_contents(__DIR__ . '/../pix/library.svg');
+preg_match_all('/<symbol id="qa-([a-z0-9-]+)"/', $library, $symbols);
+check($symbols[1] === explode(' ', menu::ICONS));
+check(count(array_unique($symbols[1])) >= 250);
 if (isset($argv[1])) {
     $file = $argv[1];
     $zip = new ZipArchive();
     check($zip->open($file) === true);
     foreach (['version.php', 'lang/en/local_quickaccess.php', 'lang/fa/local_quickaccess.php',
-            'amd/build/menu.min.js', 'amd/build/admin.min.js', 'db/hooks.php'] as $required) {
+            'amd/build/menu.min.js', 'amd/build/admin.min.js', 'amd/build/ui.min.js',
+            'pix/library.svg', 'db/hooks.php'] as $required) {
         check($zip->locateName('quickaccess/' . $required) !== false);
     }
     $zip->close();
-    $asset = ['hash' => hash_file('sha256', $file), 'version' => '0.2.2-beta'];
+    $asset = ['hash' => hash_file('sha256', $file), 'version' => '0.2.3-beta'];
     updater::verify($file, $asset, 0);
-    rejects(fn() => updater::verify($file, $asset, 2026122802));
+    rejects(fn() => updater::verify($file, $asset, 2026122803));
     $asset['hash'] = str_repeat('0', 64);
     rejects(fn() => updater::verify($file, $asset, 0));
 }
