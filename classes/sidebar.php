@@ -15,7 +15,34 @@ final class sidebar {
         }
         $data = menu::upgrade($data);
         $admin = is_siteadmin();
-        $roles = array_column(get_user_roles(\context_system::instance(), $USER->id, false), 'shortname');
+        // Sidebar visibility is site-wide. Only these three assignment contexts qualify.
+        global $DB;
+        $prefix = $DB->sql_substr('ra.component', 1, 6);
+        $component = $DB->sql_concat("'enrol_'", 'e.enrol');
+        $now = time();
+        $roles = $DB->get_fieldset_sql("SELECT DISTINCT r.shortname
+              FROM {role_assignments} ra
+              JOIN {context} ctx ON ctx.id = ra.contextid
+              JOIN {role} r ON r.id = ra.roleid
+             WHERE ra.userid = :userid
+               AND ctx.contextlevel IN (:system, :category, :course)
+               AND (ctx.contextlevel <> :courselevel OR
+                    (($prefix <> 'enrol_' OR ra.component IS NULL) AND NOT EXISTS (
+                        SELECT 1 FROM {enrol} en
+                          JOIN {user_enrolments} u ON u.enrolid = en.id
+                         WHERE en.courseid = ctx.instanceid AND u.userid = ra.userid
+                    )) OR EXISTS (
+                    SELECT 1 FROM {enrol} e
+                      JOIN {user_enrolments} ue ON ue.enrolid = e.id
+                     WHERE e.courseid = ctx.instanceid AND ue.userid = ra.userid
+                       AND ($prefix <> 'enrol_' OR ra.component IS NULL OR (e.id = ra.itemid AND ra.component = $component))
+                       AND e.status = :enabled AND ue.status = :active
+                       AND ue.timestart <= :started AND (ue.timeend = 0 OR ue.timeend > :now)
+               ))", [
+            'userid' => $USER->id, 'system' => CONTEXT_SYSTEM, 'category' => CONTEXT_COURSECAT,
+            'courselevel' => CONTEXT_COURSE, 'course' => CONTEXT_COURSE, 'enabled' => ENROL_INSTANCE_ENABLED, 'active' => ENROL_USER_ACTIVE,
+            'started' => $now, 'now' => $now,
+        ]);
         if (!$editing && !$admin && !$roles) {
             return [];
         }

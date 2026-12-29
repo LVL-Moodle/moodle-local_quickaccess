@@ -11,7 +11,22 @@ require __DIR__ . '/../classes/updater.php';
 require __DIR__ . '/../classes/sidebar.php';
 $CFG = (object)['wwwroot' => 'https://school.example/moodle'];
 $USER = (object)['id' => 2];
+const CONTEXT_SYSTEM = 10, CONTEXT_COURSECAT = 40, CONTEXT_COURSE = 50;
+const ENROL_INSTANCE_ENABLED = 0, ENROL_USER_ACTIVE = 0;
 $DB = new class {
+    public function sql_substr(...$args) {
+        return 'prefix';
+    }
+    public function sql_concat(...$args) {
+        return 'component';
+    }
+    public function get_fieldset_sql($sql, $params) {
+        check($params['userid'] === 2);
+        if (!in_array($GLOBALS['level'] ?? 10, [$params['system'], $params['category'], $params['course']])) {
+            return [];
+        }
+        return $GLOBALS['actor'] === 'student' ? ['student'] : ['second', 'staff'];
+    }
     public function get_records($table) {
         return [(object)['shortname' => 'staff', 'archetype' => 'teacher']];
     }
@@ -38,12 +53,6 @@ function is_siteadmin() {
 }
 function has_capability($cap, $context) {
     return is_siteadmin();
-}
-function get_user_roles(...$args) {
-    if ($GLOBALS['actor'] === 'student') {
-        return [(object)['shortname' => 'student']];
-    }
-    return [(object)['shortname' => 'second'], (object)['shortname' => 'staff']];
 }
 function check($ok) {
     if (!$ok) {
@@ -74,6 +83,10 @@ foreach (['admin' => 1, 'teacher' => 1, 'student' => 0, 'guest' => 0] as $actor 
     check(count(local_quickaccess\sidebar::visible($data)) === $count);
 }
 $actor = 'teacher';
+foreach ([10, 40, 50, 70] as $level) {
+    check(count(local_quickaccess\sidebar::visible($data)) === (int)($level !== 70));
+}
+unset($level);
 $data['items'][0]['roles'] = [];
 check(!local_quickaccess\sidebar::visible($data));
 foreach (['parent' => 'missing', 'icon' => '"><script>', 'color' => 'url(x)', 'roles' => ['missing']] as $key => $bad) {
@@ -159,9 +172,9 @@ if (isset($argv[1])) {
         check($zip->locateName('quickaccess/' . $required) !== false);
     }
     $zip->close();
-    $asset = ['hash' => hash_file('sha256', $file), 'version' => '0.4.1-beta'];
+    $asset = ['hash' => hash_file('sha256', $file), 'version' => '0.4.2-beta'];
     updater::verify($file, $asset, 0);
-    rejects(fn() => updater::verify($file, $asset, 2026122900));
+    rejects(fn() => updater::verify($file, $asset, 2026123000));
     $asset['hash'] = str_repeat('0', 64);
     rejects(fn() => updater::verify($file, $asset, 0));
 }
