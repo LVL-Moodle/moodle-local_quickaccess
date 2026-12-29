@@ -37,9 +37,12 @@ function is_siteadmin() {
     return $GLOBALS['actor'] === 'admin';
 }
 function has_capability($cap, $context) {
-    return $GLOBALS['actor'] !== 'student';
+    return is_siteadmin();
 }
 function get_user_roles(...$args) {
+    if ($GLOBALS['actor'] === 'student') {
+        return [(object)['shortname' => 'student']];
+    }
     return [(object)['shortname' => 'second'], (object)['shortname' => 'staff']];
 }
 function check($ok) {
@@ -105,8 +108,18 @@ $tree = menu::validate(array_replace($data, ['items' => [$leaf, $folder, $child,
 check(!local_quickaccess\sidebar::visible($tree));
 $tree['items'][2]['inherit'] = 0;
 $view = local_quickaccess\sidebar::visible($tree);
-check(count($view) === 3 && $view[0]['parent'] === '' && $view[0]['id'] === $child['id']);
-check(!str_contains(json_encode($view), $root['id']) && !str_contains(json_encode($view), 'private'));
+check(count($view) === 4 && $view[0]['parent'] === '' && $view[1]['parent'] === $root['id']);
+check($view[0]['kind'] === 'category' && !isset($view[0]['url']) && !isset($view[0]['href']));
+check(!str_contains(json_encode($view), 'private'));
+// Revealing a path must not turn it into an inheritance grant.
+$limited = $tree;
+$limited['items'][3]['hint'] = 'private hint';
+$limited['items'][] = array_replace($child, ['id' => 'eeeeeeeeeeeeeeee', 'title' => 'hidden sibling']);
+$config = local_quickaccess\sidebar::config($limited, true, false);
+check(!$config['edit'] && !isset($config['roles']) && count($config['boxes'][0]['items']) === 4);
+check(!preg_match('/private|hidden sibling|staff/', json_encode($config)));
+$limited['items'][2]['inherit'] = 1;
+check(!local_quickaccess\sidebar::boxes($limited));
 $merged = menu::validate(menu::merge(array_replace($data, ['items' => []]), $tree));
 check(local_quickaccess\sidebar::visible($merged) === $view);
 $tree['items'][3]['active'] = 0;
@@ -122,11 +135,13 @@ $boxes['items'] = [$row, array_replace($row, [
 ])];
 $boxes = menu::validate($boxes);
 $filtered = local_quickaccess\sidebar::boxes($boxes);
-check(count($filtered) === 1 && $filtered[0]['title'] === 'Reports');
+check(count($filtered) === 2 && $filtered[1]['title'] === 'Reports');
 check($filtered[0]['items'][0]['parent'] === '' && !isset($filtered[0]['roles']));
-check(!str_contains(json_encode($filtered), $row['id']));
+check($filtered[0]['items'][0]['id'] === $row['id']);
 check(menu::validate(menu::merge($data, $boxes))['items'][1]['parent'] === $second);
 $boxes['boxes'][1]['roles'] = [];
+check(count(local_quickaccess\sidebar::boxes($boxes)) === 1);
+$boxes['items'][0]['inherit'] = 1;
 check(!local_quickaccess\sidebar::boxes($boxes));
 $boxes['items'][1]['parent'] = 'box4444444444444444';
 rejects(fn() => menu::validate($boxes));
@@ -144,9 +159,9 @@ if (isset($argv[1])) {
         check($zip->locateName('quickaccess/' . $required) !== false);
     }
     $zip->close();
-    $asset = ['hash' => hash_file('sha256', $file), 'version' => '0.4.0-beta'];
+    $asset = ['hash' => hash_file('sha256', $file), 'version' => '0.4.1-beta'];
     updater::verify($file, $asset, 0);
-    rejects(fn() => updater::verify($file, $asset, 2026122805));
+    rejects(fn() => updater::verify($file, $asset, 2026122900));
     $asset['hash'] = str_repeat('0', 64);
     rejects(fn() => updater::verify($file, $asset, 0));
 }

@@ -3,32 +3,39 @@ namespace local_quickaccess;
 defined('MOODLE_INTERNAL') || die();
 
 final class sidebar {
-    // Partition on the server. A box is a hard boundary, even for explicit descendant grants.
+    // Calculate permissions downwards, then prune unused paths upwards.
     public static function boxes(array $data, bool $editing = false): array {
         global $USER, $CFG;
-        $data = menu::upgrade($data);
-        if (!menu::allowed('view') || (!$editing && !$data['options']['enabled'])) {
+        if (!isloggedin() || isguestuser()) {
             return [];
         }
         $editing = $editing && self::editable();
+        if (!$editing && !$data['options']['enabled']) {
+            return [];
+        }
+        $data = menu::upgrade($data);
         $admin = is_siteadmin();
         $roles = array_column(get_user_roles(\context_system::instance(), $USER->id, false), 'shortname');
+        if (!$editing && !$admin && !$roles) {
+            return [];
+        }
         $roles = array_intersect($roles, array_keys(menu::roles()));
+        if (!$editing && !$admin && !$roles) {
+            return [];
+        }
         $matches = static fn(array $selected): bool => $selected
             ? (bool)array_intersect($roles, $selected) : $admin;
-        $boxes = $owner = $allowed = $used = $nearest = $active = [];
+        $boxes = $owner = $allowed = $used = $active = [];
         foreach ($data['boxes'] as $box) {
             $id = $box['id'];
-            if (!$editing && !$matches($box['roles'])) {
-                continue;
-            }
+            $allowed[$id] = $matches($box['roles']);
             if (!$editing) {
                 unset($box['roles']);
             }
             $box['title'] = $box['title'] ?: get_string('quick', menu::NAME);
             $boxes[$id] = $box + ['items' => []];
             $owner[$id] = $id;
-            $allowed[$id] = $active[$id] = true;
+            $active[$id] = true;
         }
         foreach (menu::ordered($data['items'], $data['boxes']) as $id => $row) {
             $parent = $row['parent'];
@@ -45,19 +52,24 @@ final class sidebar {
             }
             $active[$id] = $row['active'] && $active[$parent];
             $allowed[$id] = !empty($row['inherit']) ? $allowed[$parent] : $matches($row['roles']);
-            $nearest[$id] = $nearest[$parent] ?? '';
-            if (!$active[$id] || !$allowed[$id]) {
+            if (!$active[$id]) {
                 continue;
             }
-            if ($row['kind'] !== 'category') {
-                if (!$row['phone'] && !$row['desktop']) {
+            if (!$allowed[$id] || $row['kind'] === 'category' || (!$row['phone'] && !$row['desktop'])) {
+                if (!$data['options']['groups']) {
                     continue;
                 }
+                // A path is not a grant. Never include an inaccessible URL, hint or role list.
+                $row = [
+                    'id' => $row['id'], 'kind' => 'category', 'title' => $row['title'],
+                    'icon' => $row['icon'], 'color' => $row['color'], 'hint' => '',
+                    'open' => $row['kind'] === 'category' ? $row['open'] : 0,
+                ];
+            } else {
                 $used[$id] = true;
                 $row['href'] = str_starts_with($row['url'], '/') ? $CFG->wwwroot . $row['url'] : $row['url'];
             }
-            $row['parent'] = $data['options']['groups'] ? $nearest[$id] : '';
-            $nearest[$id] = $row['id'];
+            $row['parent'] = $data['options']['groups'] && $parent !== $key ? $parent : '';
             unset($row['roles'], $row['inherit']);
             $boxes[$key]['items'][$id] = $row;
         }
@@ -85,11 +97,12 @@ final class sidebar {
 
     public static function editable(): bool {
         return menu::allowed('manage') && menu::allowed('managecategories') &&
-            menu::allowed('manageshortcuts') && menu::allowed('view');
+            menu::allowed('manageshortcuts');
     }
 
     public static function config(array $data, bool $edit, bool $panel): array {
         global $CFG, $USER;
+        $edit = $edit && self::editable();
         $o = $data['options'];
         $config = [
             'boxes' => self::boxes($data, $edit),
@@ -112,7 +125,8 @@ final class sidebar {
 
     public static function render(\core\hook\output\before_footer_html_generation $hook): void {
         global $PAGE, $USER, $OUTPUT, $CFG;
-        if (during_initial_install() || !menu::allowed('view') || in_array($PAGE->pagelayout, ['popup', 'embedded', 'maintenance'])) {
+        if (during_initial_install() || !isloggedin() || isguestuser() ||
+                in_array($PAGE->pagelayout, ['popup', 'embedded', 'maintenance'])) {
             return;
         }
         $data = menu::read();
