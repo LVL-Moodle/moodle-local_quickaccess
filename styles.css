@@ -1,4 +1,4 @@
-#local-quickaccess:not(.lqa-themed) {
+#local-quickaccess:not(.lqa-themed) .lqa-box {
     margin: 1rem 0;
     padding: .45rem;
     border-radius: .4rem;
@@ -18,12 +18,12 @@
     cursor: pointer;
     border-radius: .35rem;
 }
-#local-quickaccess.lqa-compact :is(a, .lqa-toggle) { padding-block: .25rem; }
+#local-quickaccess .lqa-box.lqa-compact :is(a, .lqa-toggle) { padding-block: .25rem; }
 #local-quickaccess:not(.lqa-themed) :is(a, .lqa-toggle):hover { background: rgba(127, 142, 165, .22); }
 #local-quickaccess .lqa-glyph { font-size: var(--qa-size); width: 1.2em; text-align: center; }
 #local-quickaccess details details { padding-inline-start: .7rem; }
 #local-quickaccess:not(.lqa-themed) .lqa-manage { border-top: 1px solid rgba(127,142,165,.35); }
-#local-quickaccess [hidden], #local-quickaccess.lqa-noicons a .lqa-glyph { display: none; }
+#local-quickaccess [hidden], #local-quickaccess .lqa-box.lqa-noicons a .lqa-glyph { display: none; }
 #local-quickaccess.lqa-float {
     position: fixed;
     inset-inline-start: 1rem;
@@ -38,7 +38,7 @@
 }
 #local-quickaccess.lqa-float:has(.lqa-toggle[aria-expanded=false]) { width: fit-content; }
 @media(max-width:767.98px) {
-    #local-quickaccess.lqa-desktop, #local-quickaccess .lqa-desktop { display: none; }
+    #local-quickaccess:has(> .lqa-box.lqa-desktop), #local-quickaccess .lqa-desktop { display: none; }
 }
 @media(min-width:768px) {
     #local-quickaccess .lqa-phone { display: none; }
@@ -82,7 +82,7 @@
     overflow-wrap: anywhere;
     white-space: normal;
 }
-#local-quickaccess.lqa-compact .lqa-tree .lqa-label { padding-block: .25rem; }
+#local-quickaccess .lqa-box.lqa-compact .lqa-tree .lqa-label { padding-block: .25rem; }
 .lqa-title .lqa-tool, .lqa-tree .lqa-tool, .lqa-editor .lqa-tool {
     padding: .15rem;
     border: 0;
@@ -144,7 +144,7 @@
 }
 #local-quickaccess.lqa-themed .lqa-label { flex: 1; }
 #local-quickaccess.lqa-themed [hidden] { display: none !important; }
-#local-quickaccess.lqa-themed.lqa-noicons .lqa-label .rui-sidebar-nav-icon { display: none; }
+#local-quickaccess.lqa-themed .lqa-box.lqa-noicons .lqa-label .rui-sidebar-nav-icon { display: none; }
 #local-quickaccess.lqa-themed :is(.lqa-tool, .lqa-top) { color: var(--qa-ink, inherit); }
 
 
@@ -243,3 +243,21 @@
 #local-quickaccess.lqa-themed .lqa-expand { color: var(--qa-ink, inherit); }
 .lqa-tree .lqa-expand[aria-expanded]::after { display: block; margin: 0; }
 .lqa-title[data-drop=inside] { outline: 2px dashed #559df7; }
+
+
+#local-quickaccess.lqa-themed .lqa-box:not([hidden]) ~ .lqa-box { margin-block-start: 20px; }
+#local-quickaccess:has(> .lqa-box):not(:has(> .lqa-box:not([hidden]))) { display: none; }
+:is(#local-quickaccess, #lqa-panel) .lqa-addbox {
+    display: grid;
+    place-items: center;
+    margin: .55rem auto;
+    width: 2rem;
+    height: 2rem;
+    border: 1px dashed currentColor;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+#local-quickaccess.lqa-themed .lqa-addbox { color: var(--qa-ink, #a5b7cf); }
+:is(#local-quickaccess, #lqa-panel) .lqa-addbox:hover { background: #598eff30; }

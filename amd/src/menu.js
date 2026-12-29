@@ -17,9 +17,10 @@ define(['local_quickaccess/ui'], function(ui) {
     };
     const branch = item => item.kind === 'category';
     // Read only presentation classes from the site's own drawer, never its state or links.
+    let sequence = 0;
     const disclosure = (toggle, body, initial, remember) => {
         let motion;
-        body.id = 'lqa-contents';
+        body.id = 'lqa-contents-' + (++sequence);
         toggle.setAttribute('aria-controls', body.id);
         toggle.setAttribute('aria-expanded', String(initial));
         body.hidden = !initial;
@@ -99,21 +100,74 @@ define(['local_quickaccess/ui'], function(ui) {
         };
     };
     const init = panel => {
-        const root = document.querySelector(panel ? '#lqa-panel' : '#local-quickaccess');
-        if (!root || root.dataset.ready) {
+        const source = document.querySelector(panel ? '#lqa-panel' : '#local-quickaccess');
+        if (!source || source.dataset.ready) {
             return;
         }
-        root.dataset.ready = '1';
-        if (!panel) {
-            ui.decorate(root);
-        }
-        const tree = root.querySelector('.lqa-tree');
+        const host = node('div');
+        host.id = source.id;
+        host.dataset.ready = '1';
+        source.removeAttribute('id');
+        source.classList.add(panel ? 'lqa-preview-box' : 'lqa-box');
+        const tree = source.querySelector('.lqa-tree');
         const cfg = JSON.parse(tree.dataset.config);
         delete tree.dataset.config;
-        const search = root.querySelector('input[type=search]');
+        source.replaceWith(host);
+        const courses = !panel && document.querySelector('#nav-drawer .rui-sidebar-mycourses');
+        const drawer = !panel && document.querySelector('#nav-drawer .nav-drawer-container, #theme_boost-drawers-courseindex .drawercontent, #theme_boost-drawers-blocks .drawercontent, #nav-drawer');
+        if (courses) {
+            host.className = 'lqa-themed d-print-none';
+            courses.insertAdjacentElement(cfg.below ? 'afterend' : 'beforebegin', host);
+        } else if (drawer) {
+            drawer.prepend(host);
+        } else if (!panel) {
+            host.className = 'lqa-float d-print-none';
+            document.body.append(host);
+        }
         const media = matchMedia('(max-width:767.98px)');
+        const states = new Map();
+        let renders = [];
+        const refresh = () => {
+            host.replaceChildren();
+            renders = [];
+            cfg.boxes.forEach((box, index) => {
+                const root = source.cloneNode(true);
+                root.setAttribute('aria-label', box.title);
+                root.dataset.box = box.id;
+                if (!panel) {
+                    root.querySelector('summary i').className = 'fa fa-' + box.icon;
+                    if (index) {
+                        root.querySelector('.lqa-manage')?.remove();
+                    }
+                    if (cfg.boxes.length > 1) {
+                        root.querySelector('summary').hidden = false;
+                    }
+                    ui.decorate(root);
+                }
+                host.append(root);
+                if (!states.has(box.id)) {
+                    states.set(box.id, new Map());
+                }
+                const local = {...cfg, box, items: box.items, heading: box.title,
+                    key: cfg.key && box.id ? cfg.key + ':' + box.id : cfg.key};
+                renders.push(mount(root, local, media, states.get(box.id), courses, index === cfg.boxes.length - 1));
+            });
+            host.hidden = !renders.length;
+        };
+        const update = e => {
+            cfg.revision = e.detail.revision;
+            cfg.boxes = cfg.edit ? e.detail.items : e.detail.visible;
+            refresh();
+        };
+        document.addEventListener('lqa:changed', update);
+        document.addEventListener('lqa:ordered', update);
+        media.addEventListener('change', () => renders.forEach(render => render()));
+        refresh();
+    };
+    const mount = (root, cfg, media, state, courses, last) => {
+        const tree = root.querySelector('.lqa-tree');
+        const search = root.querySelector('input[type=search]');
         const labels = cfg.labels || {};
-        const state = new Map();
         const expanded = (id, fallback) => {
             if (!state.has(id)) {
                 let saved;
@@ -134,17 +188,10 @@ define(['local_quickaccess/ui'], function(ui) {
         };
         let theme;
         if (!cfg.panel) {
-            const courses = document.querySelector('#nav-drawer .rui-sidebar-mycourses');
-            const drawer = document.querySelector('#nav-drawer .nav-drawer-container, #theme_boost-drawers-courseindex .drawercontent, #theme_boost-drawers-blocks .drawercontent, #nav-drawer');
             const main = root.querySelector('details');
             if (courses) {
                 theme = drawerTheme(root, courses, expanded, remember);
-                courses.insertAdjacentElement(cfg.below ? 'afterend' : 'beforebegin', root);
-            } else if (drawer) {
-                drawer.prepend(root);
-            } else {
-                document.body.append(root);
-                root.classList.add('lqa-float');
+            } else if (root.parentElement.classList.contains('lqa-float')) {
                 main.open = false;
             }
             if (main.isConnected) {
@@ -170,6 +217,12 @@ define(['local_quickaccess/ui'], function(ui) {
             }
             busy = true;
             try {
+                if (payload.op === 'save' && !payload.item.parent) {
+                    payload.item.parent = cfg.box.id;
+                }
+                if (payload.op === 'move' && !payload.parent) {
+                    payload.parent = cfg.box.id;
+                }
                 const body = new URLSearchParams({sesskey: M.cfg.sesskey, revision: cfg.revision, payload: JSON.stringify(payload)});
                 const res = await fetch(M.cfg.wwwroot + '/local/quickaccess/tree.php', {method: 'POST', body});
                 const result = await res.json();
@@ -190,15 +243,20 @@ define(['local_quickaccess/ui'], function(ui) {
             }
         };
         const openEditor = (original, parent = '', kind = '') => {
-            const rename = kind === 'heading';
+            const creating = kind === 'newbox';
+            const box = creating || kind === 'heading';
             const row = original || {id: '', parent, kind, title: '', hint: '', url: '', roles: [],
                 active: 1, open: 0, phone: 1, desktop: 1, icon: kind === 'category' ? 'folder' : 'link',
-                color: '', inherit: Number(!!parent)};
+                color: '', inherit: 1};
+            if (box) {
+                row.icon = creating ? 'bolt' : cfg.box.icon;
+                row.roles = creating ? [] : cfg.box.roles;
+            }
             const dialog = node('dialog', 'lqa-editor');
             const form = node('form');
             const close = button('times', labels.cancel, () => dialog.close());
             const head = node('header');
-            head.append(node('strong', '', rename ? labels.heading : original ? labels.settings :
+            head.append(node('strong', '', box ? (creating ? labels.addbox : labels.boxsettings) : original ? labels.settings :
                 labels.additem), close);
             form.append(head);
             const fields = {};
@@ -222,16 +280,17 @@ define(['local_quickaccess/ui'], function(ui) {
                 form.append(label);
                 return el;
             };
-            const title = field(rename ? 'heading' : 'title', 'text', rename ? cfg.heading : row.title);
+            const title = field('title', 'text', box && !creating ? cfg.heading : row.title);
             title.required = true;
-            title.maxLength = rename ? 100 : 255;
-            if (!rename) {
+            title.maxLength = box ? 100 : 255;
+            let parents;
+            if (!box) {
                 if (!branch(row)) {
                     field('url', 'text', row.url, original ? labels.url : labels.optionalurl).required = !!original;
                     field('hint', 'text', row.hint);
                 }
-                const parents = field('parent', 'select');
-                parents.add(new Option(labels.root, ''));
+                parents = field('parent', 'select');
+                parents.add(new Option(cfg.heading, ''));
                 const excluded = new Set(row.id ? [row.id] : []);
                 ordered().forEach(({item, depth}) => {
                     if (excluded.has(item.parent)) {
@@ -242,6 +301,8 @@ define(['local_quickaccess/ui'], function(ui) {
                     }
                 });
                 parents.value = row.parent;
+            }
+            {
                 const symbol = field('icon', 'select');
                 cfg.icons.forEach(name => symbol.add(new Option(name, name)));
                 symbol.value = row.icon;
@@ -257,7 +318,7 @@ define(['local_quickaccess/ui'], function(ui) {
                     }
                 };
                 form.append(library);
-                const color = field('color', 'text', row.color);
+                const color = box ? node('input') : field('color', 'text', row.color);
                 color.placeholder = '#3574ba';
                 color.pattern = '#[0-9a-fA-F]{6}';
                 const picker = node('input');
@@ -274,7 +335,7 @@ define(['local_quickaccess/ui'], function(ui) {
                 form.oninput = refresh;
                 picker.oninput = () => { color.value = picker.value; };
                 refresh();
-                const inherit = field('inherit', 'checkbox', row.inherit);
+                const inherit = box ? null : field('inherit', 'checkbox', row.inherit);
                 const roles = node('fieldset');
                 roles.append(node('legend', '', labels.roles));
                 const filter = node('input', 'form-control');
@@ -294,23 +355,14 @@ define(['local_quickaccess/ui'], function(ui) {
                 filter.oninput = () => [...list.children].forEach(el => {
                     el.hidden = !el.textContent.toLowerCase().includes(filter.value.toLowerCase());
                 });
-                roles.append(list, node('small', '', labels.policy));
+                roles.append(list, node('small', '', box ? labels.boxpolicy : labels.policy));
                 form.append(roles);
-                const policy = () => {
-                    inherit.disabled = !parents.value;
-                    if (inherit.disabled) {
-                        inherit.checked = false;
-                    }
-                    roles.hidden = inherit.checked;
-                };
-                parents.onchange = () => {
-                    if (!original) {
-                        inherit.checked = !!parents.value;
-                    }
-                    policy();
-                };
-                inherit.onchange = policy;
-                policy();
+                if (!box) {
+                    inherit.onchange = () => { roles.hidden = inherit.checked; };
+                    inherit.onchange();
+                }
+            }
+            if (!box) {
                 field('active', 'checkbox', row.active);
                 field('open', 'checkbox', row.open, branch(row) ? labels.expanded : labels.open);
                 if (!branch(row)) {
@@ -321,6 +373,13 @@ define(['local_quickaccess/ui'], function(ui) {
             const foot = node('footer');
             const submit = node('button', 'btn btn-primary', labels.savechanges);
             foot.append(submit);
+            if (box && !creating && cfg.box.id && !cfg.items.length) {
+                foot.append(button('trash', labels.delete, () => {
+                    if (window.confirm(labels.delete + ' «' + cfg.heading + '»؟')) {
+                        save({op: 'removebox', box: cfg.box.id}, dialog);
+                    }
+                }));
+            }
             if (original && !cfg.items.some(i => i.parent === row.id)) {
                 const del = button('trash', labels.delete, () => {
                     if (window.confirm(labels.delete + ' «' + row.title + '»؟')) {
@@ -332,8 +391,10 @@ define(['local_quickaccess/ui'], function(ui) {
             form.append(foot);
             form.onsubmit = e => {
                 e.preventDefault();
-                if (rename) {
-                    save({op: 'rename', heading: title.value}, dialog);
+                if (box) {
+                    const roles = [...form.querySelectorAll('.lqa-roles input:checked')].map(el => el.value);
+                    save({op: 'box', box: creating ? 'new' : cfg.box.id, title: title.value,
+                        icon: fields.icon.value, roles}, dialog);
                     return;
                 }
                 const item = {...row};
@@ -542,19 +603,16 @@ define(['local_quickaccess/ui'], function(ui) {
             });
             root.hidden = !cfg.edit && !q && !keep.size && !root.querySelector('.lqa-manage');
         };
-        const update = e => {
-            cfg.revision = e.detail.revision;
-            cfg.items = cfg.edit ? e.detail.items : e.detail.visible;
-            cfg.heading = e.detail.heading || cfg.heading;
-            render();
-        };
-        document.addEventListener('lqa:changed', update);
-        document.addEventListener('lqa:ordered', update);
+        if (last && cfg.edit) {
+            const add = button('plus', labels.addbox, () => openEditor(null, '', 'newbox'));
+            add.classList.add('lqa-addbox');
+            root.after(add);
+        }
         if (search) {
             search.oninput = render;
         }
-        media.addEventListener('change', render);
         render();
+        return render;
     };
     return {init};
 });

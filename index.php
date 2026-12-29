@@ -27,7 +27,10 @@ $t = static fn($name) => get_string($name, menu::NAME);
 $data = menu::read();
 $revision = sha1(get_config(menu::NAME, 'document') ?: '');
 $rows = array_column($data['items'], null, 'id');
-$parents = ['' => '—'];
+$parents = [];
+foreach ($data['boxes'] as $box) {
+    $parents[$box['id']] = '▣ ' . ($box['title'] ?: $t('quick'));
+}
 $roles = menu::roles();
 $iscat = $tab === 'categories';
 $list = $iscat || $tab === 'shortcuts';
@@ -108,10 +111,7 @@ try {
                         $rows[$copy['id']] = $copy;
                     } else if ($action === 'move') {
                         $rows[$id]['parent'] = required_param('destination', PARAM_ALPHANUM);
-                        if (!$rows[$id]['parent'] && !empty($rows[$id]['inherit'])) {
-                            $rows[$id]['inherit'] = 0;
-                            $rows[$id]['roles'] = [];
-                        }
+
                     } else {
                         $rows[$id]['active'] = (int)($action === 'active');
                     }
@@ -126,8 +126,8 @@ try {
             if ($ajax) {
                 header('Content-Type: application/json');
                 echo json_encode(['revision' => sha1(get_config(menu::NAME, 'document')),
-                    'items' => \local_quickaccess\sidebar::editable() ? $data['items'] : [],
-                    'visible' => \local_quickaccess\sidebar::visible($data)]);
+                    'items' => \local_quickaccess\sidebar::editable() ? \local_quickaccess\sidebar::boxes($data, true) : [],
+                    'visible' => \local_quickaccess\sidebar::boxes($data)]);
                 exit;
             }
             redirect($base);
@@ -149,9 +149,9 @@ try {
             if ($iscat) {
                 unset($fields['kind'], $fields['url'], $fields['phone'], $fields['desktop'], $fields['hint']);
             }
-            $fields['inherit'] = $row['inherit'] ?? 0;
+            $fields['inherit'] = $row['inherit'] ?? (int)($edit === 'new');
             $excluded = [$edit => true];
-            foreach (menu::ordered($data['items']) as $candidate) {
+            foreach (menu::ordered($data['items'], $data['boxes']) as $candidate) {
                 if (isset($excluded[$candidate['parent']])) {
                     $excluded[$candidate['id']] = true;
                 }
@@ -178,9 +178,7 @@ try {
                 $pos = max(0, $values['position'] - 1);
                 unset($values['position']);
                 $row = $values + $row;
-                if (!$row['parent']) {
-                    $row['inherit'] = 0;
-                }
+
                 if ($row['inherit']) {
                     $row['roles'] = [];
                 }
@@ -199,6 +197,8 @@ try {
                 $change .= ($edit === 'new' ? ' / create / ' : ' / edit / ') . $row['title'] . ' / ' . implode(',', $row['roles']);
             } else {
                 $data['options'] = $values + $data['options'];
+                $data['boxes'][0]['title'] = $data['options']['heading'];
+                $data['boxes'][0]['icon'] = $data['options']['symbol'];
             }
             menu::save($data, $change, $input->revision);
             redirect($base);
@@ -259,7 +259,7 @@ if ($form) {
     if (\local_quickaccess\sidebar::editable()) {
         $config = \local_quickaccess\sidebar::config($data, true, true);
         echo '<section id="lqa-panel" class="card card-body mb-3"><h4 class="lqa-heading">' .
-            s($config['heading']) . '</h4>' . html_writer::div('', 'lqa-tree',
+            s($config['boxes'][0]['title']) . '</h4>' . html_writer::div('', 'lqa-tree',
                 ['data-config' => json_encode($config, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]) . '</section>';
         $PAGE->requires->js_call_amd('local_quickaccess/menu', 'init', [true]);
     }

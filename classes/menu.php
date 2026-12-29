@@ -21,6 +21,22 @@ final class menu {
             $data['options'] = ($data['options'] ?? []) + self::OPTIONS;
             $cache->set($key, $data);
         }
+        return self::upgrade($data);
+    }
+
+    // Upgrade in memory until the first successful write. Preserve explicit legacy permissions.
+    public static function upgrade(array $data): array {
+        if (($data['format'] ?? null) === 1 && !array_key_exists('boxes', $data)) {
+            $roles = [];
+            foreach ($data['items'] as $row) {
+                foreach ($row['roles'] as $role) {
+                    $roles[$role] = $role;
+                }
+            }
+            $data['boxes'] = [['id' => '', 'title' => $data['options']['heading'],
+                'icon' => $data['options']['symbol'], 'roles' => array_values($roles)]];
+            $data['format'] = 2;
+        }
         return $data;
     }
 
@@ -79,7 +95,8 @@ final class menu {
         $fail = static function() {
             throw new \InvalidArgumentException('format');
         };
-        if (($data['format'] ?? null) !== 1 || count($data) !== 3 || !is_array($data['items'] ?? null)
+        if (!in_array($data['format'] ?? null, [1, 2], true)
+                || count($data) !== ($data['format'] === 1 ? 3 : 4) || !is_array($data['items'] ?? null)
                 || !array_is_list($data['items']) || !is_array($data['options'] ?? null)
                 || count($data['options']) !== count(self::OPTIONS)) {
             $fail();
@@ -134,17 +151,47 @@ final class menu {
             }
         }
         unset($item);
-        self::ordered($data['items']);
+        if ($data['format'] === 1 && array_key_exists('boxes', $data)) {
+            $fail();
+        }
+        $data = self::upgrade($data);
+        if (!is_array($data['boxes'] ?? null) || !array_is_list($data['boxes']) || !$data['boxes']) {
+            $fail();
+        }
+        $roots = [];
+        foreach ($data['boxes'] as $n => $box) {
+            if (!is_array($box) || count($box) !== 4 || !is_string($box['id'] ?? null)
+                    || ($n === 0 ? $box['id'] !== '' : !preg_match('/^box[a-f0-9]{16}$/D', $box['id']))
+                    || isset($roots[$box['id']]) || !is_string($box['title'] ?? null) || mb_strlen($box['title']) > 100
+                    || ($n && trim($box['title']) === '') || !in_array($box['icon'] ?? null, $icons, true)
+                    || !is_array($box['roles'] ?? null) || !array_is_list($box['roles'])) {
+                $fail();
+            }
+            foreach ($box['roles'] as $role) {
+                if (!is_string($role) || !isset($roles[$role])) {
+                    $fail();
+                }
+            }
+            $roots[$box['id']] = true;
+        }
+        $data['options']['heading'] = $data['boxes'][0]['title'];
+        $data['options']['symbol'] = $data['boxes'][0]['icon'];
+        self::ordered($data['items'], $data['boxes']);
         return $data;
     }
 
     // Keep storage flat. An unreachable node has a missing parent or is part of a cycle.
-    public static function ordered(array $items): array {
+    public static function ordered(array $items, array $boxes = []): array {
         $children = [];
         foreach ($items as $item) {
             $children[$item['parent']][] = $item;
         }
-        $stack = array_reverse($children[''] ?? []);
+        $stack = [];
+        foreach (array_reverse($boxes ?: [['id' => '']]) as $box) {
+            foreach (array_reverse($children[$box['id']] ?? []) as $child) {
+                $stack[] = $child;
+            }
+        }
         $out = [];
         while ($stack) {
             $item = array_pop($stack);
@@ -163,8 +210,15 @@ final class menu {
     }
 
     public static function merge(array $old, array $new): array {
-        $map = [];
-        foreach (self::ordered($new['items']) as $row) {
+        $map = ['' => ''];
+        $known = array_column($old['boxes'] ?? [], 'id');
+        foreach ($new['boxes'] ?? [] as $box) {
+            $map[$box['id']] = $box['id'];
+            if (!in_array($box['id'], $known, true)) {
+                $old['boxes'][] = $box;
+            }
+        }
+        foreach (self::ordered($new['items'], $new['boxes'] ?? []) as $row) {
             $group = $row['kind'] === 'category';
             $row['parent'] = $row['parent'] === '' ? '' : $map[$row['parent']];
             foreach ($old['items'] as $existing) {

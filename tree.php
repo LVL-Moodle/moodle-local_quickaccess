@@ -21,9 +21,25 @@ try {
         throw new InvalidArgumentException();
     }
     $change = $op . ' / ' . ($items[$id]['title'] ?? '');
-    if ($op === 'rename') {
-        $data['options']['heading'] = trim($request['heading']);
-        $change .= $data['options']['heading'];
+    if ($op === 'box' || $op === 'removebox') {
+        $boxes = array_column($data['boxes'], null, 'id');
+        $key = $request['box'];
+        if (!is_string($key) || ($key !== 'new' && !isset($boxes[$key]))) {
+            throw new InvalidArgumentException();
+        }
+        if ($op === 'removebox') {
+            if (!$key || $key === 'new' || in_array($key, array_column($items, 'parent'), true)) {
+                throw new InvalidArgumentException();
+            }
+            $change .= $boxes[$key]['title'];
+            unset($boxes[$key]);
+        } else {
+            $key = $key === 'new' ? 'box' . bin2hex(random_bytes(8)) : $key;
+            $boxes[$key] = ['id' => $key, 'title' => trim($request['title']),
+                'icon' => $request['icon'], 'roles' => $request['roles']];
+            $change .= $boxes[$key]['title'] . ' / ' . implode(',', $request['roles']);
+        }
+        $data['boxes'] = array_values($boxes);
     } else if ($op === 'delete' && $id !== '' && !empty($request['confirmed'])) {
         unset($items[$id]);
     } else if ($op === 'move' && $id !== '') {
@@ -35,10 +51,7 @@ try {
             throw new InvalidArgumentException();
         }
         $item['parent'] = $parent;
-        if ($parent === '' && !empty($item['inherit'])) {
-            $item['inherit'] = 0;
-            $item['roles'] = [];
-        }
+
         $index = $before === '' ? count($items) : array_search($before, array_keys($items));
         array_splice($items, $index, 0, [$item]);
         $change .= ' / ' . $parent;
@@ -48,9 +61,7 @@ try {
         if ($id && ($items[$id]['kind'] === 'category') !== ($item['kind'] === 'category')) {
             throw new InvalidArgumentException();
         }
-        if ($item['parent'] === '') {
-            $item['inherit'] = 0;
-        }
+
         if ($item['inherit']) {
             $item['roles'] = [];
         }
@@ -62,7 +73,7 @@ try {
     $data['items'] = array_values($items);
     menu::save($data, $change, required_param('revision', PARAM_ALPHANUM));
     $saved = menu::read();
-    echo json_encode(['items' => $saved['items'], 'visible' => sidebar::visible($saved),
+    echo json_encode(['items' => sidebar::boxes($saved, true), 'visible' => sidebar::boxes($saved),
         'revision' => sha1(get_config(menu::NAME, 'document')),
         'heading' => $data['options']['heading'] ?: get_string('quick', menu::NAME)], JSON_THROW_ON_ERROR);
 } catch (Throwable $e) {

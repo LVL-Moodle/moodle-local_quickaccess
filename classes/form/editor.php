@@ -42,7 +42,6 @@ class editor extends \moodleform {
             $m->setDefault($key, $value);
         }
         if (isset($fields['inherit'])) {
-            $m->disabledIf('inherit', 'parent', 'eq', '');
             $m->disabledIf('roles', 'inherit', 'checked');
         }
         $this->add_action_buttons();

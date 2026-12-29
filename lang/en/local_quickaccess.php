@@ -105,3 +105,6 @@ $string['drag'] = 'Drop onto a branch to nest, or on the upper edge of a row to 
 $string['adminonly'] = 'Site admins only';
 $string['additem'] = 'Add subitem or shortcut';
 $string['optionalurl'] = 'Destination (leave blank for a folder)';
+$string['addbox'] = 'Add another box';
+$string['boxsettings'] = 'Box settings';
+$string['boxpolicy'] = 'Only the selected system roles with view permission can see this box. An empty selection allows only site admins. Children cannot expand box access.';

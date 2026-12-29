@@ -113,6 +113,23 @@ $tree['items'][3]['active'] = 0;
 check(!local_quickaccess\sidebar::visible($tree));
 $tree['items'][3]['parent'] = $leaf['id'];
 rejects(fn() => menu::validate($tree));
+$second = 'box1234567890abcdef';
+$boxes = $data;
+$boxes['boxes'][0]['roles'] = [];
+$boxes['boxes'][] = ['id' => $second, 'title' => 'Reports', 'icon' => 'star', 'roles' => ['staff']];
+$boxes['items'] = [$row, array_replace($row, [
+    'id' => 'cccccccccccccccc', 'parent' => $second, 'url' => '/reports/', 'inherit' => 1, 'roles' => [],
+])];
+$boxes = menu::validate($boxes);
+$filtered = local_quickaccess\sidebar::boxes($boxes);
+check(count($filtered) === 1 && $filtered[0]['title'] === 'Reports');
+check($filtered[0]['items'][0]['parent'] === '' && !isset($filtered[0]['roles']));
+check(!str_contains(json_encode($filtered), $row['id']));
+check(menu::validate(menu::merge($data, $boxes))['items'][1]['parent'] === $second);
+$boxes['boxes'][1]['roles'] = [];
+check(!local_quickaccess\sidebar::boxes($boxes));
+$boxes['items'][1]['parent'] = 'box4444444444444444';
+rejects(fn() => menu::validate($boxes));
 $library = file_get_contents(__DIR__ . '/../pix/library.svg');
 preg_match_all('/<symbol id="qa-([a-z0-9-]+)"/', $library, $symbols);
 check($symbols[1] === explode(' ', menu::ICONS));
@@ -127,9 +144,9 @@ if (isset($argv[1])) {
         check($zip->locateName('quickaccess/' . $required) !== false);
     }
     $zip->close();
-    $asset = ['hash' => hash_file('sha256', $file), 'version' => '0.3.0-beta'];
+    $asset = ['hash' => hash_file('sha256', $file), 'version' => '0.4.0-beta'];
     updater::verify($file, $asset, 0);
-    rejects(fn() => updater::verify($file, $asset, 2026122804));
+    rejects(fn() => updater::verify($file, $asset, 2026122805));
     $asset['hash'] = str_repeat('0', 64);
     rejects(fn() => updater::verify($file, $asset, 0));
 }
