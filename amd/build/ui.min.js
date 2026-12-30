@@ -6,9 +6,9 @@ define([], function() {
         svg.setAttribute('aria-hidden', 'true');
         svg.setAttribute('width', '1em');
         svg.setAttribute('height', '1em');
-        svg.setAttribute('fill', 'currentColor');
+        svg.setAttribute('fill', 'none');
         const use = document.createElementNS(ns, 'use');
-        use.setAttribute('href', M.cfg.wwwroot + '/local/quickaccess/pix/library.svg#qa-' + name);
+        use.setAttribute('href', M.cfg.wwwroot + '/local/quickaccess/pix/library.svg?v=2026123003#qa-' + name);
         svg.append(use);
         return svg;
     };

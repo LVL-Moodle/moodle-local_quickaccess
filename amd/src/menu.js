@@ -336,6 +336,9 @@ define(['local_quickaccess/ui'], function(ui) {
                 picker.oninput = () => { color.value = picker.value; };
                 refresh();
                 const inherit = box ? null : field('inherit', 'checkbox', row.inherit);
+                if (box) {
+                    field('showadmin', 'checkbox', !creating && cfg.box.showadmin);
+                }
                 const roles = node('fieldset');
                 roles.append(node('legend', '', labels.roles));
                 const filter = node('input', 'form-control');
@@ -394,7 +397,7 @@ define(['local_quickaccess/ui'], function(ui) {
                 if (box) {
                     const roles = [...form.querySelectorAll('.lqa-roles input:checked')].map(el => el.value);
                     save({op: 'box', box: creating ? 'new' : cfg.box.id, title: title.value,
-                        icon: fields.icon.value, roles}, dialog);
+                        icon: fields.icon.value, roles, showadmin: Number(fields.showadmin.checked)}, dialog);
                     return;
                 }
                 const item = {...row};

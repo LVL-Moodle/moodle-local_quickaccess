@@ -50,14 +50,17 @@ final class sidebar {
         if (!$editing && !$admin && !$roles) {
             return [];
         }
-        $matches = static fn(array $selected): bool => $selected
-            ? (bool)array_intersect($roles, $selected) : $admin;
+        $matches = static fn(array $selected): bool => $admin || (bool)array_intersect($roles, $selected);
         $boxes = $owner = $allowed = $used = $active = [];
         foreach ($data['boxes'] as $box) {
+            // Site admins opt in per box, independently of any other roles they hold.
+            if (!$editing && $admin && empty($box['showadmin'])) {
+                continue;
+            }
             $id = $box['id'];
             $allowed[$id] = $matches($box['roles']);
             if (!$editing) {
-                unset($box['roles']);
+                unset($box['roles'], $box['showadmin']);
             }
             $box['title'] = $box['title'] ?: get_string('quick', menu::NAME);
             $boxes[$id] = $box + ['items' => []];
@@ -140,7 +143,7 @@ final class sidebar {
             $config['revision'] = sha1(get_config(menu::NAME, 'document') ?: '');
             $config['roles'] = menu::roles();
             $config['icons'] = explode(' ', menu::ICONS);
-            foreach (explode(' ', 'quick heading roles inherit title parent category shortcuts url icon color open active phone desktop expanded invalid hint addbranch addlink additem optionalurl root drag policy access adminonly addbox boxsettings boxpolicy') as $name) {
+            foreach (explode(' ', 'quick heading roles inherit title parent category shortcuts url icon color open active phone desktop expanded invalid hint addbranch addlink additem optionalurl root drag policy access adminonly addbox boxsettings boxpolicy showadmin') as $name) {
                 $config['labels'][$name] = get_string($name, menu::NAME);
             }
             foreach (['savechanges', 'cancel', 'delete', 'settings', 'search'] as $name) {

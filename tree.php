@@ -36,7 +36,8 @@ try {
         } else {
             $key = $key === 'new' ? 'box' . bin2hex(random_bytes(8)) : $key;
             $boxes[$key] = ['id' => $key, 'title' => trim($request['title']),
-                'icon' => $request['icon'], 'roles' => $request['roles']];
+                'icon' => $request['icon'], 'roles' => $request['roles'],
+                'showadmin' => $request['showadmin'] ?? $boxes[$key]['showadmin'] ?? 0];
             $change .= $boxes[$key]['title'] . ' / ' . implode(',', $request['roles']);
         }
         $data['boxes'] = array_values($boxes);

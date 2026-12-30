@@ -79,7 +79,7 @@ $row = ['id' => 'a123456789abcdef', 'title' => 'Test', 'kind' => 'internal', 'ur
     'color' => '', 'icon' => 'bolt', 'open' => 0, 'hint' => ''];
 $data = menu::validate(['format' => 1, 'items' => [$row], 'options' => menu::OPTIONS]);
 check(menu::merge($data, $data) === $data);
-foreach (['admin' => 1, 'teacher' => 1, 'student' => 0, 'guest' => 0] as $actor => $count) {
+foreach (['admin' => 0, 'teacher' => 1, 'student' => 0, 'guest' => 0] as $actor => $count) {
     check(count(local_quickaccess\sidebar::visible($data)) === $count);
 }
 $actor = 'teacher';
@@ -147,6 +147,23 @@ $boxes['items'] = [$row, array_replace($row, [
     'id' => 'cccccccccccccccc', 'parent' => $second, 'url' => '/reports/', 'inherit' => 1, 'roles' => [],
 ])];
 $boxes = menu::validate($boxes);
+$actor = 'admin';
+check(!local_quickaccess\sidebar::boxes($boxes));
+check(count(local_quickaccess\sidebar::boxes($boxes, true)) === 2);
+$optin = $boxes;
+$optin['boxes'][1]['showadmin'] = 1;
+$optin['items'][1]['inherit'] = 0;
+$optin['items'][1]['roles'] = [];
+$optin = menu::validate($optin);
+$shown = local_quickaccess\sidebar::boxes($optin);
+check(count($shown) === 1 && $shown[0]['id'] === $second && !isset($shown[0]['showadmin']));
+$optin['items'][1]['active'] = 0;
+check(!local_quickaccess\sidebar::boxes($optin));
+$optin['items'][1]['active'] = 1;
+$actor = 'teacher';
+check(count(local_quickaccess\sidebar::boxes($optin)) === 1);
+$optin['boxes'][1]['showadmin'] = 'false';
+rejects(fn() => menu::validate($optin));
 $filtered = local_quickaccess\sidebar::boxes($boxes);
 check(count($filtered) === 2 && $filtered[1]['title'] === 'Reports');
 check($filtered[0]['items'][0]['parent'] === '' && !isset($filtered[0]['roles']));
@@ -161,20 +178,22 @@ rejects(fn() => menu::validate($boxes));
 $library = file_get_contents(__DIR__ . '/../pix/library.svg');
 preg_match_all('/<symbol id="qa-([a-z0-9-]+)"/', $library, $symbols);
 check($symbols[1] === explode(' ', menu::ICONS));
-check(count(array_unique($symbols[1])) >= 250);
+check(count(array_unique($symbols[1])) === 546);
+check(substr_count($library, 'stroke-width="1.75"') === 546);
+check(substr_count($library, 'fill="none" stroke="currentColor"') === 546);
 if (isset($argv[1])) {
     $file = $argv[1];
     $zip = new ZipArchive();
     check($zip->open($file) === true);
     foreach (['version.php', 'lang/en/local_quickaccess.php', 'lang/fa/local_quickaccess.php',
             'amd/build/menu.min.js', 'amd/build/admin.min.js', 'amd/build/ui.min.js',
-            'pix/library.svg', 'db/hooks.php'] as $required) {
+            'pix/library.svg', 'ICON-LICENSES.txt', 'db/hooks.php'] as $required) {
         check($zip->locateName('quickaccess/' . $required) !== false);
     }
     $zip->close();
-    $asset = ['hash' => hash_file('sha256', $file), 'version' => '0.4.2-beta'];
+    $asset = ['hash' => hash_file('sha256', $file), 'version' => '0.4.3-beta'];
     updater::verify($file, $asset, 0);
-    rejects(fn() => updater::verify($file, $asset, 2026123000));
+    rejects(fn() => updater::verify($file, $asset, 2026123003));
     $asset['hash'] = str_repeat('0', 64);
     rejects(fn() => updater::verify($file, $asset, 0));
 }

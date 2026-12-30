@@ -163,7 +163,7 @@
 .lqa-tree :is(.lqa-expand, .lqa-label)[aria-expanded=true]::after {
     clip-path: polygon(5% 32%, 15% 22%, 50% 57%, 85% 22%, 95% 32%, 50% 77%);
 }
-.lqa-glyph { display: inline-block; vertical-align: -.125em; flex-shrink: 0; fill: currentColor; }
+.lqa-glyph { display: inline-block; vertical-align: -.125em; flex-shrink: 0; fill: none; }
 #lqa-admin dialog { padding: 1rem; width: min(94vw, 38rem); max-height: 86vh; }
 .lqa-grid {
     display: grid;
